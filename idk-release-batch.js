@@ -122,12 +122,23 @@
     improveStates();
   };
 
-  const installRelease = () => { scan(); new MutationObserver(scan).observe(document.body, { childList: true, subtree: true }); };
+  let scanScheduled = false;
+  const scheduleScan = () => {
+    if (scanScheduled) return;
+    scanScheduled = true;
+    requestAnimationFrame(() => {
+      scanScheduled = false;
+      scan();
+    });
+  };
+
+  const installRelease = () => {
+    scan();
+    new MutationObserver(scheduleScan).observe(document.body, { childList: true, subtree: true });
+  };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installRelease, { once: true }); else installRelease();
   window.addEventListener('error', event => { if (event?.message) notify('IDK', 'Something went wrong. Try the action again.', 'error'); });
   window.addEventListener('unhandledrejection', event => { if (event?.reason) notify('IDK', 'A background task failed. Try again.', 'error'); });
   
   window.IDKReleaseBatch = { scan, openEchoPanel };
-  const install = () => { scan(); new MutationObserver(scan).observe(document.body, { childList: true, subtree: true }); };
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install, { once: true }); else install();
 })();
