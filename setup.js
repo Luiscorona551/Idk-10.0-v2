@@ -267,7 +267,7 @@ $('region-select').addEventListener('change', () => {
 });
 
 function enterDesktop() {
-  window.location.replace(new URL('desktop.html?booted=1', document.baseURI).href);
+  window.location.replace(new URL('desktop.html', document.baseURI).href);
 }
 
 $('region-btn').addEventListener('click', () => {
