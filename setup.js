@@ -201,6 +201,7 @@ $('timezone-next').addEventListener('click', () => {
   }
   $('help-ui').classList.add('hide');
   show('welcome-screen');
+  try { installMusic.pause(); installMusic.currentTime = 0; } catch (e) {}
   const chime = new Audio('idk-startup-sound.mp3');
   chime.volume = 0.7;
   chime.play().catch(() => {});  setTimeout(() => {

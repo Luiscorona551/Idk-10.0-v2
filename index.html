@@ -125,18 +125,18 @@
     <script>
       (() => {
         const bar = document.getElementById('idk-w2k-bar');
-        if (!bar) return;
-        const segs = [];
-        for (let i = 0; i < 36; i++) { const s = document.createElement('i'); bar.appendChild(s); segs.push(s); }
-        const chime = new Audio('idk-startup-sound.mp3');
-        chime.volume = 0.7;
-        chime.play().catch(() => {
-          const resume = () => { chime.play().catch(() => {}); };
-          window.addEventListener('pointerdown', resume, { once: true });
-          window.addEventListener('keydown', resume, { once: true });
-        });
-        let n = 0;
-        const t = setInterval(() => { segs[n]?.classList.add('on'); n += 1; if (n >= segs.length) clearInterval(t); }, 72);
+        const screen = document.getElementById('welcome-screen');
+        if (!bar || !screen) return;
+        // The bar (and the chime, played by setup.js) only start once the
+        // welcome screen is actually shown, not when the page loads.
+        const poll = setInterval(() => {
+          if (!screen.classList.contains('show')) return;
+          clearInterval(poll);
+          const segs = [];
+          for (let i = 0; i < 36; i++) { const s = document.createElement('i'); bar.appendChild(s); segs.push(s); }
+          let n = 0;
+          const t = setInterval(() => { segs[n]?.classList.add('on'); n += 1; if (n >= segs.length) clearInterval(t); }, 72);
+        }, 100);
       })();
     </script>
   </div>
