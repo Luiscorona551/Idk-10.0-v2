@@ -1,4 +1,5 @@
 (() => {
+  if (new URLSearchParams(window.location.search).get('booted') === '1') return;
   const loader = document.getElementById('idk-startup-loader');
   if (!loader) return;
   const bar = document.getElementById('idk-w2k-bar');

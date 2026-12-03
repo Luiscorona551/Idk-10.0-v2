@@ -201,8 +201,9 @@ $('timezone-next').addEventListener('click', () => {
   }
   $('help-ui').classList.add('hide');
   show('welcome-screen');
-  $('welcome-audio').play().catch(() => {});
-  setTimeout(() => {
+  const chime = new Audio('idk-startup-sound.mp3');
+  chime.volume = 0.7;
+  chime.play().catch(() => {});  setTimeout(() => {
     enterDesktop();
   }, 4500);
 });
@@ -266,7 +267,7 @@ $('region-select').addEventListener('change', () => {
 });
 
 function enterDesktop() {
-  window.location.replace(new URL('desktop.html', document.baseURI).href);
+  window.location.replace(new URL('desktop.html?booted=1', document.baseURI).href);
 }
 
 $('region-btn').addEventListener('click', () => {
