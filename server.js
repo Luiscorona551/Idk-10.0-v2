@@ -11,6 +11,7 @@ import { baremuxPath } from '@mercuryworkshop/bare-mux/node';
 import { chat } from './chat.js';
 import { aiRequest, aiStatus } from './ai.js';
 import { hasSession, setupRoutes } from './setup-gate.js';
+import { identityRoutes, initAccountDb } from './idk-identity-server.js';
 import { friendRoutes, initFriendsDb } from './idk-friends-server.js';
 import { databaseStatus } from './idk-db-health.js';
 import { publicStoreRoutes } from './idk-public-store-server.js';
@@ -48,6 +49,7 @@ setupRoutes(app);
 app.get('/api/session', (req, res) => res.json({ ok: true, session: hasSession(req) }));
 friendRoutes(app);
 publicStoreRoutes(app);
+identityRoutes(app);
 const vmRouter = express.Router();
 vmRoutes(vmRouter);
 app.use('/api/vm', vmRouter);
@@ -201,6 +203,7 @@ server.listen(port, host, () => {
   // deployment health checks can reach /healthz without waiting on the DB.
   Promise.resolve()
     .then(() => initFriendsDb())
+    .then(() => initAccountDb())
     .then(() => {
       console.log(`Backends ready: Proxy | Chat | AI ${aiStatus().configured ? 'configured' : 'waiting for AI_API_KEY'}`);
     })

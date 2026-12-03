@@ -1,6 +1,6 @@
 import WebSocket, { WebSocketServer } from 'ws';
 import { createHash, randomUUID } from 'node:crypto';
-import { accountDbEnabled, accountUserId, getAccountPool } from './idk-account-server.js';
+import { accountDbEnabled, accountUserId, getAccountPool } from './idk-identity-server.js';
 
 const MAX_MESSAGE = 2000;
 const MAX_PAYLOAD = 4 * 1024 * 1024;
@@ -82,7 +82,7 @@ chat.on('connection', (socket, req) => {
 
     if (data.type === 'join') {
       if (socket.code) return send(socket, { type: 'error', text: 'You are already in a room.' });
-       if (accountDbEnabled() && !socket.userId && !data.guestMode) return send(socket, { type: 'error', text: 'Sign in to IDK Messenger first.' });
+       if (accountDbEnabled() && !socket.userId && !data.guestMode) return send(socket, { type: 'error', text: 'Finish setup to pick your name first.' });
       const code = String(data.room ?? '').trim().toLowerCase().slice(0, 32);
       const requestedNick = String(data.name ?? '').trim().slice(0, 24);
       const nick = socket.userId ? (requestedNick || 'IDK user') : (requestedNick || 'anon');

@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { accountUserId, getAccountPool } from './idk-account-server.js';
+import { accountUserId, getAccountPool } from './idk-identity-server.js';
 
 const MAX_CONTENT = 15 * 1024 * 1024;
 const memoryCatalog = new Map();
@@ -84,7 +84,7 @@ export function publicStoreRoutes(app) {
   app.get('/api/store/creators/me', async (req, res) => {
     const owner = accountUserId(req);
     const pool = getAccountPool();
-    if (!owner || !pool) return res.status(401).json({ ok: false, error: 'Sign in to manage published apps.' });
+    if (!owner || !pool) return res.status(401).json({ ok: false, error: 'Publishing is unavailable right now.' });
     try { const { rows } = await pool.query(`SELECT p.program_id,p.name,p.category,p.icon,p.author,p.version,p.description,p.manifest,p.content_hash,p.verified,p.screenshot,p.published_at,COALESCE(AVG(r.rating),0) AS avg_rating,COUNT(r.rating)::int AS rating_count FROM idk_public_programs p LEFT JOIN idk_public_program_ratings r ON r.program_id=p.program_id WHERE p.publisher_id=$1 GROUP BY p.program_id ORDER BY p.published_at DESC`, [owner]); res.json({ ok: true, programs: rows.map(publicRow) }); } catch (error) { console.error('Creator catalog read failed:', error); res.status(500).json({ ok: false, error: 'Could not load your published apps.' }); }
   });
 
@@ -97,7 +97,7 @@ export function publicStoreRoutes(app) {
     const id = String(req.params.programId || '');
     const owner = accountUserId(req);
     const pool = getAccountPool();
-    if (!owner || !pool) return res.status(401).json({ ok: false, error: 'Sign in as the publisher to update this app.' });
+    if (!owner || !pool) return res.status(401).json({ ok: false, error: 'Only the publisher can update this app.' });
     const content = String(req.body?.content || '');
     const version = clean(req.body?.version, '', 24);
     if (!content || !version) return res.status(400).json({ ok: false, error: 'A version and complete HTML file are required.' });

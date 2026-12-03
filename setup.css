@@ -350,3 +350,5 @@ label { cursor: pointer; }
   .moon { right: 8vw; width: 78px; height: 78px; }
   .moon::after { left: 15px; width: 78px; height: 78px; }
 }
+
+#name-error-text { color: #ffff00; display: none; margin-top: 10px; font-size: 13px; }

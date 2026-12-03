@@ -31,7 +31,7 @@
 
   function aiPanel(root){
     const chats=read('idk-ai-conversations',[]); let active=chats[0]?.id||'';
-    root.innerHTML='<header class="idk-next-head"><div><b>AI WORKSPACE</b><h2>Saved conversations</h2><p>Keep useful chats on this device and sync account state when available.</p></div><button class="btn" data-new>New chat</button></header><div class="idk-next-ai-layout"><aside data-list></aside><section><input class="field" data-title placeholder="Conversation name"><textarea class="field" data-input rows="6" placeholder="Ask AI…"></textarea><button class="btn" data-save>Save conversation</button><p data-status></p></section></div>';
+    root.innerHTML='<header class="idk-next-head"><div><b>AI WORKSPACE</b><h2>Saved conversations</h2><p>Keep useful chats on this device.</p></div><button class="btn" data-new>New chat</button></header><div class="idk-next-ai-layout"><aside data-list></aside><section><input class="field" data-title placeholder="Conversation name"><textarea class="field" data-input rows="6" placeholder="Ask AI…"></textarea><button class="btn" data-save>Save conversation</button><p data-status></p></section></div>';
     const list=root.querySelector('[data-list]'), title=root.querySelector('[data-title]'), input=root.querySelector('[data-input]'), st=root.querySelector('[data-status]');
     const render=()=>{list.replaceChildren(...chats.map(c=>{const b=document.createElement('button');b.className='btn tab';b.textContent=c.title||'Untitled';b.onclick=()=>{active=c.id;title.value=c.title;input.value=c.text;};return b;}));};
     root.querySelector('[data-new]').onclick=()=>{active='';title.value='';input.value='';};
@@ -40,12 +40,10 @@
   }
 
   function securityPanel(root){
-    root.innerHTML='<header class="idk-next-head"><div><b>SECURITY CENTER</b><h2>Account protection</h2><p>Review your account, devices, recovery, and backend health.</p></div><button class="btn" data-refresh>Refresh</button></header><div class="idk-next-security-grid"><article><b>Backend</b><p data-backend>Checking…</p></article><article><b>Database</b><p data-db>Checking…</p></article><article><b>Devices</b><p data-devices>Checking…</p></article><article><b>Recovery</b><p>Generate recovery codes from your account settings.</p></article></div><div class="idk-next-security-actions"><button class="btn tab" data-revoke>Revoke other devices</button><button class="btn tab" data-codes>Generate recovery codes</button></div><pre data-output></pre>';
-    const refresh=async()=>{try{const h=await get('/api/health');root.querySelector('[data-backend]').textContent=h.proxy?'Ultraviolet/Wisp online':'Proxy offline';root.querySelector('[data-db]').textContent=h.database?.configured?'PostgreSQL connected':'Database not configured';}catch(e){root.querySelector('[data-backend]').textContent='Backend unavailable';}try{const d=await get('/api/account/devices');root.querySelector('[data-devices]').textContent=(d.devices||[]).filter(x=>!x.revokedAt).length+' active device(s)';}catch{root.querySelector('[data-devices]').textContent='Sign in to view devices';}};
+    root.innerHTML='<header class="idk-next-head"><div><b>SECURITY CENTER</b><h2>Local protection</h2><p>Review backend health and local protections.</p></div><button class="btn" data-refresh>Refresh</button></header><div class="idk-next-security-grid"><article><b>Backend</b><p data-backend>Checking…</p></article><article><b>Database</b><p data-db>Checking…</p></article><article><b>Identity</b><p>Setup name only, no account</p></article><article><b>Vault</b><p>Local-only, protected by your passphrase</p></article></div>';
+    const refresh=async()=>{try{const h=await get('/api/health');root.querySelector('[data-backend]').textContent=h.proxy?'Ultraviolet/Wisp online':'Proxy offline';root.querySelector('[data-db]').textContent=h.database?.configured?'PostgreSQL connected':'Database not configured';}catch(e){root.querySelector('[data-backend]').textContent='Backend unavailable';}};
     root.querySelector('[data-refresh]').onclick=refresh;
-    root.querySelector('[data-revoke]').onclick=async()=>{try{const d=await post('/api/account/devices/revoke-others');notify('Security',(d.revokedDevices||0)+' device(s) revoked.','success');refresh();}catch(e){notify('Security',e.message,'warning');}};
-    root.querySelector('[data-codes]').onclick=async()=>{try{const d=await post('/api/account/recovery-codes');root.querySelector('[data-output]').textContent=(d.codes||[]).join('\n');notify('Security','New recovery codes generated. Store them somewhere safe.','success');}catch(e){notify('Security',e.message,'warning');}};
-    refresh();
+            refresh();
   }
 
   function gamesPanel(root){

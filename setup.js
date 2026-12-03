@@ -86,9 +86,35 @@ $('install-now-btn').addEventListener('click', () => {
   installMusic.play().catch(() => {});
   show('startup-screen');
   setTimeout(() => {
-    show('setup3');
+    show('name-screen');
     $('help-ui').classList.remove('hide');
+    $('name-field').focus();
   }, 5000);
+});
+
+
+const NAME_KEY = 'idkUserName';
+const nameField = $('name-field');
+
+function savedName() {
+  try { return JSON.parse(localStorage.getItem(NAME_KEY)) || ''; } catch (e) { return ''; }
+}
+
+nameField.addEventListener('keydown', event => {
+  if (event.key === 'Enter') $('name-next').click();
+});
+
+$('name-next').addEventListener('click', () => {
+  const chosen = nameField.value.trim().slice(0, 24);
+  if (!chosen) {
+    $('name-error-text').style.display = 'block';
+    nameField.focus();
+    return;
+  }
+  $('name-error-text').style.display = 'none';
+  try { localStorage.setItem(NAME_KEY, JSON.stringify(chosen)); } catch (e) {}
+  show('setup3');
+  keyField.focus();
 });
 
 $('key-next').addEventListener('click', async () => {
@@ -102,7 +128,7 @@ $('key-next').addEventListener('click', async () => {
     return;
   }
   $('error-text').style.display = 'none';
-  show('timezone-screen');
+  show('region-screen');
 });
 
 function timezoneOffsetMinutes(zone, date = new Date()) {
@@ -170,19 +196,27 @@ $('timezone-next').addEventListener('click', () => {
     localStorage.setItem(TIMEZONE_KEY, JSON.stringify(zone));
     localStorage.setItem(TIMEZONE_OFFSET_KEY, JSON.stringify(offset));
     localStorage.setItem(TIMEZONE_DST_KEY, JSON.stringify($('timezone-dst').checked));
-    $('timezone-summary').textContent = `${zone} (${formatOffset(offset)}), daylight saving ${$('timezone-dst').checked ? 'enabled' : 'disabled'}.`;
   } catch (e) {
     // Continue setup when browser storage is unavailable.
   }
-  show('setup4');
+  $('help-ui').classList.add('hide');
+  show('welcome-screen');
+  $('welcome-audio').play().catch(() => {});
+  setTimeout(() => {
+    enterDesktop();
+  }, 4500);
 });
+
+// Register the chosen name with the server so Messenger, Calls, and Friends
+// can find this desktop without any account or password.
+fetch(new URL('api/identity', document.baseURI), {
+  method: 'POST',
+  headers: { 'content-type': 'application/json' },
+  credentials: 'same-origin',
+  body: JSON.stringify({ name: savedName() })
+}).catch(() => {});
 
 populateTimezones();
-
-$('finish-btn').addEventListener('click', () => {
-  installMusic.pause();
-  show('region-screen');
-});
 
 const TRANSLATIONS = {
   ES: {
@@ -236,13 +270,10 @@ function enterDesktop() {
 }
 
 $('region-btn').addEventListener('click', () => {
-  $('help-ui').classList.add('hide');
-  show('welcome-screen');
-  $('welcome-audio').play().catch(() => {});
-  setTimeout(() => {
-    enterDesktop();
-  }, 4500);
+  try { localStorage.setItem('idkLanguage', JSON.stringify($('region-select').value)); } catch (e) {}
+  show('timezone-screen');
 });
+
 
 if (new URLSearchParams(window.location.search).get('shutdown') === '1') {
   beginShutdown();
@@ -250,10 +281,10 @@ if (new URLSearchParams(window.location.search).get('shutdown') === '1') {
 
 $('help-ui').addEventListener('click', () => {
   const help = {
+    'name-screen': 'Type the name to use on this desktop, then click Next.',
     setup3: 'Enter the product key. Ask the owner for it.',
-    setup4: "Your time zone is saved. Click 'Continue' to proceed to region settings.",
-    'timezone-screen': 'Choose a global time zone and decide whether the clock should follow daylight saving changes.',
-    'region-screen': 'Select your region and state to set your preferred language.'
+    'region-screen': 'Select your region and state to set your preferred language.',
+    'timezone-screen': 'Choose a global time zone and decide whether the clock should follow daylight saving changes.'
   };
   const current = [...screens].find(screen => screen.classList.contains('show'));
     alert(`IDK 10.0 ASSISTANCE:\n\n${help[current?.id] ?? "Click 'start now' to begin."}`);
