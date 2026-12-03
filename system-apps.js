@@ -126,19 +126,31 @@ window.SYSTEM_APPS = (() => {
   async function importFileEntries(files, parent = '', target = null) {
     const entries = target || getFiles();
     const list = Array.from(files || []);
+    const transfer = window.IDKTransfer?.begin?.({
+      count: list.length,
+      from: 'Your computer',
+      to: parent ? `IDK Files / ${parent}` : 'IDK Files'
+    });
+    if (transfer) transfer.onCancel = () => { transfer.cancelled = true; };
+    let imported = 0;
     for (const [index, file] of list.entries()) {
+      if (transfer?.cancelled) break;
       const id = `${file.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now()}-${index}`;
       const entry = {
         id, name: file.name, type: 'file', parent,
         updated: Date.now(), size: file.size, mime: file.type || 'application/octet-stream',
         storage: 'indexeddb', text: isTextFile({ name: file.name, mime: file.type })
       };
+      transfer?.step?.(index + 1, list.length, file.name);
       await storeBlob(entry.id, file);
       entries.push(entry);
+      imported += 1;
     }
+    const cancelled = Boolean(transfer?.cancelled);
+    transfer?.finish?.(cancelled ? 'Cancelled' : undefined);
     write(FILES_KEY, entries);
     window.dispatchEvent(new CustomEvent('idk-data-changed', { detail: { type: 'files', key: FILES_KEY } }));
-    if (list.length) window.OS?.notify('Files', `${list.length} file${list.length === 1 ? '' : 's'} imported.`);
+    if (list.length) window.OS?.notify('Files', cancelled ? 'Import cancelled.' : `${imported} file${imported === 1 ? '' : 's'} imported.`);
     return entries;
   }
 

@@ -1,0 +1,15 @@
+/* IDK 10.0 Windows 7 / Frutiger Aero window glass */
+.window{border-radius:9px 9px 7px 7px;box-shadow:0 0 0 1px rgba(255,255,255,.42) inset,0 0 0 1px rgba(38,78,146,.5),0 18px 46px rgba(4,12,32,.5),0 2px 10px rgba(10,30,70,.3);backdrop-filter:blur(10px) saturate(1.15)}
+.window .titlebar{background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(196,222,248,.34) 46%,rgba(126,176,235,.38) 54%,rgba(96,148,216,.44));border-bottom:1px solid rgba(255,255,255,.4)}
+.window .titlebar .title{color:#173a66;text-shadow:0 1px 0 rgba(255,255,255,.65)}
+.window.active .titlebar{background:linear-gradient(180deg,rgba(255,255,255,.62),rgba(214,235,255,.42) 46%,rgba(150,196,245,.44) 54%,rgba(118,170,235,.5))}
+.window .body{background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.01))}
+/* Proxy toolbar polish */
+.site-frame .toolbar{background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.05));border-bottom:1px solid rgba(255,255,255,.18);backdrop-filter:blur(8px)}
+.site-frame .toolbar .btn.tab{border-radius:6px;background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.08));border:1px solid rgba(255,255,255,.25);box-shadow:0 1px 2px rgba(10,20,50,.25)}
+.site-frame .toolbar .btn.tab:hover{background:linear-gradient(180deg,rgba(255,255,255,.34),rgba(255,255,255,.14))}
+.site-frame iframe{border-radius:0 0 7px 7px}
+/* Express attachments + messenger image polish */
+.idk-mail-attachments{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.idk-chat-image{max-width:220px;border-radius:10px;display:block;margin-top:6px;box-shadow:0 4px 14px rgba(8,18,44,.4)}
+.idk-chat-attachment{display:inline-flex;align-items:center;gap:5px}

@@ -181,6 +181,24 @@
     };
     const renderMessage = item => {
       content.innerHTML = `<article class="idk-mail-message"><h3>${esc(item.subject || '(no subject)')}</h3><small>${esc(item.from || 'You')} → ${esc(item.to || 'You')} · ${new Date(item.at).toLocaleString()}</small><p>${esc(item.body)}</p></article>`;
+      const attachments = document.createElement('div');
+      attachments.className = 'idk-mail-attachments';
+      (item.attachments || []).filter(entry => entry && entry.data).forEach(entry => {
+        if (String(entry.mime || '').startsWith('image/')) {
+          const image = document.createElement('img');
+          image.src = `data:${entry.mime};base64,${entry.data}`;
+          image.alt = entry.name || 'Attached image';
+          image.style.cssText = 'max-width:100%;border-radius:10px;display:block;margin:10px 0;box-shadow:0 6px 18px rgba(10,20,50,.35)';
+          attachments.append(image);
+        }
+        const link = document.createElement('a');
+        link.className = 'btn tab';
+        link.textContent = `📎 ${entry.name || 'attachment'}`;
+        link.href = `data:${entry.mime || 'application/octet-stream'};base64,${entry.data}`;
+        link.download = entry.name || 'attachment';
+        attachments.append(link);
+      });
+      if (attachments.children.length) content.querySelector('.idk-mail-message').append(attachments);
       const actions = document.createElement('div');
       actions.className = 'idk-mail-actions';
       actions.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;margin-top:12px';
@@ -207,8 +225,30 @@
     };
     const renderCompose = (draft = null) => {
       selected = draft ? draft.id : null;
-      content.innerHTML = `<form class="idk-mail-compose"><label>To<input type="email" required placeholder="name@example.com" value="${esc(draft?.to || '')}"></label><label>Subject<input required placeholder="Subject" value="${esc(draft?.subject || '')}"></label><label>Message<textarea required placeholder="Write your message...">${esc(draft?.body || '')}</textarea></label><div class="idk-mail-actions"><button class="btn" type="submit">Send</button><button class="btn tab" type="button" data-save-draft>Save draft</button><span class="idk-mail-status" data-status></span></div><p class="idk-mail-status">Messages are saved in Sent on this desktop. Use the delivery link after sending to open your email provider.</p></form>`;
+      content.innerHTML = `<form class="idk-mail-compose"><label>To<input type="email" required placeholder="name@example.com" value="${esc(draft?.to || '')}"></label><label>Subject<input required placeholder="Subject" value="${esc(draft?.subject || '')}"></label><label>Message<textarea required placeholder="Write your message...">${esc(draft?.body || '')}</textarea></label><div class="idk-mail-attach-row" style="display:flex;gap:8px;align-items:center;margin:8px 0"><button class="btn tab" type="button" data-attach>Attach files</button><span data-attach-note>No attachments</span></div><input type="file" multiple hidden data-attach-input><div class="idk-mail-actions"><button class="btn" type="submit">Send</button><button class="btn tab" type="button" data-save-draft>Save draft</button><span class="idk-mail-status" data-status></span></div><p class="idk-mail-status">Messages are saved in Sent on this desktop. Use the delivery link after sending to open your email provider.</p></form>`;
       const form = content.querySelector('form');
+      let pending = Array.isArray(draft?.attachments) ? draft.attachments.filter(item => item && item.data).slice() : [];
+      const attachNote = form.querySelector('[data-attach-note]');
+      const syncAttachNote = () => { attachNote.textContent = pending.length ? `${pending.length} attachment${pending.length === 1 ? '' : 's'} ready` : 'No attachments'; };
+      syncAttachNote();
+      const attachInput = form.querySelector('[data-attach-input]');
+      form.querySelector('[data-attach]').onclick = () => attachInput.click();
+      attachInput.onchange = async () => {
+        const files = [...(attachInput.files || [])].slice(0, 3);
+        if (!files.length) return;
+        try { await window.SYSTEM_APPS?.importFiles?.(files); } catch { /* the copy dialog still showed the transfer */ }
+        for (const file of files) {
+          if (file.size > 600000) { notify('Idk Express', `${file.name} is too large to attach (600 KB max).`); continue; }
+          try {
+            const bytes = new Uint8Array(await file.arrayBuffer());
+            let binary = '';
+            for (let index = 0; index < bytes.length; index += 0x8000) binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
+            pending.push({ name: file.name, mime: file.type || 'application/octet-stream', size: file.size, data: btoa(binary) });
+          } catch { notify('Idk Express', `${file.name} could not be attached.`); }
+        }
+        attachInput.value = '';
+        syncAttachNote();
+      };
       form.onsubmit = event => {
         event.preventDefault();
         const inputs = form.querySelectorAll('input,textarea');
@@ -217,7 +257,7 @@
           const index = messages.findIndex(entry => entry.id === draft.id);
           if (index >= 0) messages.splice(index, 1);
         }
-        const message = { id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, folder: 'sent', to: inputs[0].value.trim(), subject: inputs[1].value.trim(), body: inputs[2].value.trim(), at: Date.now(), star: false };
+        const message = { id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, folder: 'sent', to: inputs[0].value.trim(), subject: inputs[1].value.trim(), body: inputs[2].value.trim(), at: Date.now(), star: false, attachments: pending.slice() };
         messages.unshift(message);
         write(MAIL_KEY, messages);
         const status = form.querySelector('[data-status]');
@@ -233,7 +273,7 @@
       form.querySelector('[data-save-draft]').onclick = () => {
         const inputs = form.querySelectorAll('input,textarea');
         const messages = data();
-        const savedDraft = { id: draft ? draft.id : `${Date.now()}-${Math.random().toString(36).slice(2)}`, folder: 'drafts', to: inputs[0].value.trim(), subject: inputs[1].value.trim(), body: inputs[2].value.trim(), at: Date.now(), star: false };
+        const savedDraft = { id: draft ? draft.id : `${Date.now()}-${Math.random().toString(36).slice(2)}`, folder: 'drafts', to: inputs[0].value.trim(), subject: inputs[1].value.trim(), body: inputs[2].value.trim(), at: Date.now(), star: false, attachments: pending.slice() };
         const index = draft ? messages.findIndex(entry => entry.id === draft.id) : -1;
         if (index >= 0) messages[index] = savedDraft; else messages.unshift(savedDraft);
         write(MAIL_KEY, messages);
