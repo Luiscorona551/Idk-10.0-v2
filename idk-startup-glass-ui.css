@@ -1,112 +1,44 @@
-/* IDK 10.0 Startup + Glass Interface */
+/* IDK 10.0 Startup (Win2k-style) + Glass Interface */
 #idk-startup-loader {
   position: fixed;
   inset: 0;
   z-index: 99999;
   display: grid;
+  place-items: center;
   overflow: hidden;
-  color: #fff;
-  background:
-    radial-gradient(circle at 18% 22%, rgba(51, 190, 255, .16), transparent 32%),
-    radial-gradient(circle at 82% 72%, rgba(25, 107, 210, .22), transparent 38%),
-    linear-gradient(145deg, #06142f 0%, #08285a 52%, #041027 100%);
+  color: #111;
+  background: #ffffff;
   transition: opacity .65s ease, visibility .65s ease;
 }
 #idk-startup-loader.ready { opacity: 0; visibility: hidden; pointer-events: none; }
-.idk-startup-glow {
-  position: absolute;
-  inset: -35%;
-  background: conic-gradient(from 210deg, transparent, rgba(80, 211, 255, .12), transparent 24%, rgba(38, 116, 255, .1), transparent 48%);
-  filter: blur(20px);
-  animation: idk-startup-glow 12s linear infinite;
-}
-.idk-startup-content {
-  position: relative;
-  z-index: 1;
-  width: min(900px, calc(100% - 48px));
-  align-self: center;
-  justify-self: center;
-  padding: 48px 0 80px;
-}
-.idk-startup-kicker {
-  margin-bottom: 20px;
-  color: #6fe7ff;
-  font-size: 13px;
-  font-weight: 800;
-  letter-spacing: 3px;
-  text-transform: uppercase;
-  text-shadow: 0 0 22px rgba(74, 218, 255, .5);
-}
-.idk-startup-slides { position: relative; min-height: 180px; }
-.idk-startup-slide {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  transform: translateY(12px);
-  transition: opacity .55s ease, transform .55s ease;
-  pointer-events: none;
-}
-.idk-startup-slide.active { opacity: 1; transform: translateY(0); }
-.idk-startup-slide h1 {
-  max-width: 820px;
-  margin: 0 0 16px;
-  color: #fff;
-  font-size: clamp(32px, 6vw, 68px);
-  line-height: 1.02;
-  letter-spacing: -1.8px;
-  text-shadow: 0 3px 28px rgba(0, 0, 0, .42), 0 0 26px rgba(68, 211, 255, .16);
-}
-.idk-startup-slide h1::first-line { color: #eafcff; }
-.idk-startup-slide p {
-  max-width: 620px;
-  margin: 0;
-  color: rgba(225, 245, 255, .76);
-  font-size: clamp(14px, 2vw, 19px);
-  line-height: 1.5;
-}
-.idk-startup-status {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 32px;
-  color: rgba(226, 246, 255, .72);
-  font-size: 12px;
-  letter-spacing: .4px;
-}
-.idk-startup-spinner {
-  width: 15px;
-  height: 15px;
-  border: 2px solid rgba(255,255,255,.2);
-  border-top-color: #61e5ff;
-  border-right-color: #198cff;
-  border-radius: 50%;
-  box-shadow: 0 0 12px rgba(55, 203, 255, .42);
-  animation: idk-startup-spin .75s linear infinite;
-}
-.idk-startup-bottom-bar {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 13px;
-  background: rgba(2, 8, 23, .88);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.05);
-}
-.idk-startup-progress {
-  width: 100%;
-  height: 2px;
-  background: rgba(88, 203, 255, .12);
-}
-.idk-startup-progress span {
-  display: block;
-  width: 34%;
-  height: 100%;
-  background: linear-gradient(90deg, #26a7ff, #75efff);
-  box-shadow: 0 0 12px rgba(57, 205, 255, .75);
-  animation: idk-startup-progress 2.8s ease-in-out infinite;
+.idk-w2k { position: relative; width: min(760px, calc(100% - 48px)); padding-top: 12px; font-family: "Segoe UI", Tahoma, Verdana, sans-serif; }
+.idk-w2k-kicker { margin: 0 0 2px; color: #8a8f94; font-size: 13px; }
+.idk-w2k-head { position: relative; z-index: 2; display: flex; align-items: center; gap: 18px; }
+.idk-w2k-title { margin: 0; font-size: clamp(34px, 6vw, 52px); line-height: 1; font-weight: 800; color: #000; letter-spacing: -.5px; }
+.idk-w2k-thin { font-weight: 300; }
+.idk-w2k-flag { width: clamp(44px, 7vw, 64px); height: auto; flex: 0 0 auto; }
+.idk-w2k-sub { margin: 6px 0 0; color: #8a8f94; font-size: 15px; }
+.idk-w2k-collage { position: absolute; right: -30px; top: -36px; width: 380px; max-width: 46vw; aspect-ratio: 380 / 250; z-index: 1; pointer-events: none; }
+.idk-w2k-sq { position: absolute; display: block; border-radius: 4px; opacity: .55; }
+.idk-w2k-sq.s1 { width: 46%; height: 52%; left: 4%; top: 16%; background: #7fa8cf; transform: rotate(-12deg); }
+.idk-w2k-sq.s2 { width: 34%; height: 40%; left: 38%; top: 42%; background: #79c2b8; transform: rotate(8deg); }
+.idk-w2k-sq.s3 { width: 26%; height: 30%; left: 66%; top: 12%; background: #efb46a; transform: rotate(-6deg); }
+.idk-w2k-sq.s4 { width: 30%; height: 34%; left: 16%; top: 62%; background: #f0d379; transform: rotate(14deg); }
+.idk-w2k-sq.s5 { width: 18%; height: 22%; left: 58%; top: 6%; background: #9db8d9; transform: rotate(4deg); opacity: .4; }
+.idk-w2k-icon { position: absolute; width: 34px; height: 34px; color: #4a4f55; }
+.idk-w2k-icon.i1 { left: 12%; top: 26%; }
+.idk-w2k-icon.i2 { left: 46%; top: 52%; }
+.idk-w2k-icon.i3 { left: 70%; top: 18%; }
+.idk-w2k-icon.i4 { left: 22%; top: 68%; }
+.idk-w2k-status { margin: 150px 0 6px; color: #8a8f94; font-size: 14px; }
+.idk-w2k-bar { display: flex; gap: 2px; width: min(340px, 70%); height: 16px; padding: 2px; border: 1px solid #a7adb4; background: #fff; box-sizing: border-box; }
+.idk-w2k-bar i { flex: 1 1 auto; background: #e9ecef; }
+.idk-w2k-bar i.on { background: #24439b; }
+@media (max-width: 640px) {
+  .idk-w2k-collage { position: relative; right: auto; top: auto; width: 100%; margin: 28px 0 0; }
+  .idk-w2k-status { margin-top: 40px; }
 }
 
-/* Frosted polished-glass desktop surfaces. */
 #dock, #start-toggle, #start-menu, #notification-toggle, #notifications-panel, #clock, #flag-badge, #echo-companion {
   border-color: rgba(255, 255, 255, .2);
   background: linear-gradient(135deg, rgba(255,255,255,.11), rgba(255,255,255,.035));

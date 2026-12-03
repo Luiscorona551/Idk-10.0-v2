@@ -1,35 +1,40 @@
 (() => {
   const loader = document.getElementById('idk-startup-loader');
   if (!loader) return;
-  const slides = [...loader.querySelectorAll('.idk-startup-slide')];
-  const status = document.getElementById('idk-startup-status-text');
-  let index = 0;
+  const bar = document.getElementById('idk-w2k-bar');
+  const segments = [];
+  if (bar) {
+    for (let i = 0; i < 36; i++) {
+      const seg = document.createElement('i');
+      bar.appendChild(seg);
+      segments.push(seg);
+    }
+  }
   let ready = false;
   let started = performance.now();
 
-  const rotate = () => {
-    if (!slides.length || loader.classList.contains('ready')) return;
-    slides[index]?.classList.remove('active');
-    index = (index + 1) % slides.length;
-    slides[index]?.classList.add('active');
-  };
-  const slideTimer = setInterval(rotate, 2400);
+  // Startup sound: play once; if the browser blocks autoplay, resume on first interaction
+  const chime = new Audio('idk-startup-sound.mp3');
+  chime.volume = 0.7;
+  chime.play().catch(() => {
+    const resume = () => { chime.play().catch(() => {}); };
+    window.addEventListener('pointerdown', resume, { once: true });
+    window.addEventListener('keydown', resume, { once: true });
+  });
 
-  const waitForImages = () => {
-    const images = [...document.images];
-    return Promise.all(images.map(img => img.complete ? Promise.resolve() : new Promise(resolve => {
-      const done = () => { img.removeEventListener('load', done); img.removeEventListener('error', done); resolve(); };
-      img.addEventListener('load', done, { once: true });
-      img.addEventListener('error', done, { once: true });
-      setTimeout(done, 1800);
-    })));
-  };
+  let filled = 0;
+  const fill = setInterval(() => {
+    if (ready) { clearInterval(fill); return; }
+    segments[filled]?.classList.add('on');
+    filled += 1;
+    if (filled >= segments.length) clearInterval(fill);
+  }, 72);
 
   const finish = () => {
     if (ready) return;
     ready = true;
-    status.textContent = 'Desktop ready';
-    clearInterval(slideTimer);
+    clearInterval(fill);
+    segments.forEach(s => s.classList.add('on'));
     loader.classList.add('ready');
     setTimeout(() => loader.remove(), 700);
   };
@@ -37,13 +42,17 @@
   const boot = async () => {
     await Promise.race([
       Promise.all([
-        waitForImages(),
+        Promise.all([...document.images].map(img => img.complete ? Promise.resolve() : new Promise(resolve => {
+          img.addEventListener('load', resolve, { once: true });
+          img.addEventListener('error', resolve, { once: true });
+          setTimeout(resolve, 1800);
+        }))),
         document.fonts?.ready || Promise.resolve()
       ]),
       new Promise(resolve => setTimeout(resolve, 4500))
     ]);
     const elapsed = performance.now() - started;
-    await new Promise(resolve => setTimeout(resolve, Math.max(0, 3200 - elapsed)));
+    await new Promise(resolve => setTimeout(resolve, Math.max(0, 3400 - elapsed)));
     requestAnimationFrame(() => requestAnimationFrame(finish));
   };
 
