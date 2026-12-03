@@ -202,6 +202,152 @@ window.SYSTEM_APPS = (() => {
     return remaining;
   }
 
+  const visibleFiles = () => getFiles().filter(item => !item.trashed);
+
+  const trashSubtreeIds = (entries, rootId, out = new Set()) => {
+    out.add(rootId);
+    entries.forEach(item => { if (item.parent === rootId && !out.has(item.id)) trashSubtreeIds(entries, item.id, out); });
+    return out;
+  };
+
+  function getTrash() {
+    const entries = getFiles();
+    const trashedIds = new Set(entries.filter(item => item.trashed).map(item => item.id));
+    return entries.filter(item => item.trashed && (!item.parent || !trashedIds.has(item.parent)));
+  }
+
+  function trashEntries(targets = []) {
+    const entries = getFiles();
+    const now = Date.now();
+    const ids = new Set();
+    targets.map(item => item?.id).filter(Boolean).forEach(id => {
+      const entry = entries.find(item => item.id === id);
+      if (entry && !entry.trashed) trashSubtreeIds(entries, id, ids);
+    });
+    let count = 0;
+    ids.forEach(id => {
+      if (id === 'recycle-bin') return;
+      const entry = entries.find(item => item.id === id);
+      if (!entry || entry.trashed) return;
+      entry.trashed = true;
+      entry.trashedAt = entry.trashedAt || now;
+      entry.trashedFrom = entry.trashedFrom ?? entry.parent;
+      count += 1;
+    });
+    if (count) {
+      write(FILES_KEY, entries);
+      window.dispatchEvent(new CustomEvent('idk-data-changed', { detail: { type: 'files', key: FILES_KEY } }));
+    }
+    return count;
+  }
+
+  function restoreFromTrash(targets = []) {
+    const entries = getFiles();
+    let restored = 0;
+    targets.map(item => item?.id).filter(Boolean).forEach(id => {
+      const entry = entries.find(item => item.id === id);
+      if (!entry || !entry.trashed) return;
+      const home = entry.trashedFrom ?? '';
+      trashSubtreeIds(entries, id).forEach(childId => {
+        const child = entries.find(item => item.id === childId);
+        if (!child) return;
+        child.trashed = false;
+        delete child.trashedAt;
+        delete child.trashedFrom;
+      });
+      const parent = home ? entries.find(item => item.id === home) : null;
+      entry.parent = home && parent && !parent.trashed ? home : '';
+      restored += 1;
+    });
+    if (restored) {
+      write(FILES_KEY, entries);
+      window.dispatchEvent(new CustomEvent('idk-data-changed', { detail: { type: 'files', key: FILES_KEY } }));
+    }
+    return restored;
+  }
+
+  async function purgeFromTrash(targets = []) {
+    const entries = getFiles();
+    const ids = new Set();
+    targets.map(item => item?.id).filter(Boolean).forEach(id => {
+      const entry = entries.find(item => item.id === id);
+      if (entry && entry.trashed) trashSubtreeIds(entries, id, ids);
+    });
+    if (!ids.size) return 0;
+    for (const entry of entries.filter(item => ids.has(item.id))) {
+      if (entry.storage === 'indexeddb') await deleteBlob(entry.id).catch(() => {});
+    }
+    write(FILES_KEY, entries.filter(item => !ids.has(item.id)));
+    window.dispatchEvent(new CustomEvent('idk-data-changed', { detail: { type: 'files', key: FILES_KEY } }));
+    return ids.size;
+  }
+
+  async function emptyTrash() {
+    return purgeFromTrash(getTrash());
+  }
+
+  function recycleBinApp() {
+    const root = ui('div', { className: 'system-app idk-recycle-app' });
+    const heading = ui('header', { className: 'app-heading' }, [
+      ui('div', {}, [
+        ui('h2', { textContent: 'Recycle Bin' }),
+        ui('p', { textContent: 'Deleted files and folders land here. Restore them or empty the bin.' })
+      ])
+    ]);
+    const emptyButton = ui('button', { className: 'btn tab', type: 'button', textContent: 'Empty Recycle Bin' });
+    const list = ui('div', { className: 'idk-recycle-list', role: 'list' });
+    const status = ui('span', { className: 'count', 'aria-live': 'polite' });
+    const bar = ui('div', { className: 'idk-recycle-bar' }, [status, emptyButton]);
+
+    const render = () => {
+      const items = getTrash();
+      list.replaceChildren();
+      emptyButton.disabled = items.length === 0;
+      status.textContent = items.length ? `${items.length} item${items.length === 1 ? '' : 's'} in the bin` : 'The bin is empty';
+      if (!items.length) {
+        list.append(ui('div', { className: 'empty-state', textContent: 'The Recycle Bin is empty. Files you delete will show up here first.' }));
+        return;
+      }
+      items.forEach(item => {
+        const restore = ui('button', { className: 'btn tab', type: 'button', textContent: 'Restore' });
+        const purge = ui('button', { className: 'btn tab', type: 'button', textContent: 'Delete permanently' });
+        restore.addEventListener('click', () => {
+          const restored = restoreFromTrash([item]);
+          window.OS?.notify('Recycle Bin', restored ? `${item.name} restored.` : 'Could not restore that item.', restored ? 'success' : 'danger');
+          render();
+        });
+        purge.addEventListener('click', async () => {
+          if (!window.confirm(`Permanently delete ${item.name}? This cannot be undone.`)) return;
+          const purged = await purgeFromTrash([item]);
+          if (purged) window.OS?.notify('Recycle Bin', `${item.name} permanently deleted.`);
+          render();
+        });
+        list.append(ui('article', { className: 'idk-recycle-row', role: 'listitem' }, [
+          ui('span', { className: 'idk-recycle-glyph', textContent: item.type === 'folder' ? '\ud83d\udcc1' : '\ud83d\udcc4' }),
+          ui('div', { className: 'idk-recycle-copy' }, [
+            ui('strong', { textContent: item.name }),
+            ui('small', { textContent: `${item.type === 'folder' ? 'Folder' : 'File'} · deleted ${item.trashedAt ? formatDate(item.trashedAt) : 'earlier'}` })
+          ]),
+          restore,
+          purge
+        ]));
+      });
+    };
+
+    emptyButton.addEventListener('click', async () => {
+      const items = getTrash();
+      if (!items.length) return;
+      if (!window.confirm(`Permanently delete ${items.length} item${items.length === 1 ? '' : 's'}? This cannot be undone.`)) return;
+      const purged = await emptyTrash();
+      window.OS?.notify('Recycle Bin', purged ? `Emptied the Recycle Bin (${purged} item${purged === 1 ? '' : 's'}).` : 'The Recycle Bin is already empty.');
+      render();
+    });
+    window.addEventListener('idk-data-changed', () => { if (root.isConnected) render(); });
+    root.append(heading, list, bar);
+    render();
+    return root;
+  }
+
   function formatDate(timestamp) {
     return new Date(timestamp).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
   }
@@ -281,13 +427,11 @@ window.SYSTEM_APPS = (() => {
       else window.OS?.notify('Files', `${event.detail?.name || 'That location'} is not created yet.`);
     });
 
-    const removeEntry = async entry => {
-      if (!window.confirm(`Delete ${entry.name}?`)) return;
-      if (entry.storage === 'indexeddb') await deleteBlob(entry.id);
-      const index = entries.indexOf(entry);
-      if (index >= 0) entries.splice(index, 1);
-      persist();
-      window.OS?.notify('Files', `${entry.name} was deleted.`);
+    const removeEntry = entry => {
+      const moved = trashEntries([entry]);
+      if (!moved) return;
+      selected.delete(entry.id);
+      window.OS?.notify('Files', `${entry.name} moved to the Recycle Bin.`);
       renderFolder();
     };
 
@@ -328,7 +472,7 @@ window.SYSTEM_APPS = (() => {
 
     const visibleEntries = () => {
       const query = search.value.trim().toLowerCase();
-      return entries.filter(item => item.parent === current && (!query || item.name.toLowerCase().includes(query)));
+      return entries.filter(item => item.parent === current && !item.trashed && (!query || item.name.toLowerCase().includes(query)));
     };
 
     const isDescendant = (folderId, parentId) => {
@@ -411,23 +555,12 @@ window.SYSTEM_APPS = (() => {
       return sortDirection === 'asc' ? result : -result;
     });
 
-    const bulkRemove = async () => {
+    const bulkRemove = () => {
       const chosen = entries.filter(item => selected.has(item.id));
-      if (!chosen.length || !window.confirm(`Delete ${chosen.length} selected item${chosen.length === 1 ? '' : 's'}?`)) return;
-      const ids = new Set();
-      const collect = entry => {
-        if (ids.has(entry.id)) return;
-        ids.add(entry.id);
-        entries.filter(item => item.parent === entry.id).forEach(collect);
-      };
-      chosen.forEach(collect);
-      for (const entry of entries.filter(item => ids.has(item.id))) {
-        if (entry.storage === 'indexeddb') await deleteBlob(entry.id).catch(() => {});
-      }
-      for (let index = entries.length - 1; index >= 0; index -= 1) if (ids.has(entries[index].id)) entries.splice(index, 1);
+      if (!chosen.length) return;
+      const moved = trashEntries(chosen);
       selected.clear();
-      persist();
-      window.OS?.notify('Files', `${chosen.length} item${chosen.length === 1 ? '' : 's'} deleted.`, 'success');
+      window.OS?.notify('Files', moved ? `${moved} item${moved === 1 ? '' : 's'} moved to the Recycle Bin.` : 'Nothing needed to be moved.', moved ? 'success' : undefined);
       renderFolder();
     };
 
@@ -983,7 +1116,7 @@ window.SYSTEM_APPS = (() => {
       const id = aliases[name] || (typeof APPS !== 'undefined' && Object.keys(APPS).find(key => key === name || APPS[key].title.toLowerCase() === name));
       if (id) OS.open(id); else print(`Bad command or file name: ${target}`);
     };
-     const path = () => current ? `C:\\IDK\\${getFiles().find(item => item.id === current)?.name || ''}` : 'C:\\IDK';
+     const path = () => current ? `C:\\IDK\\${getFiles().filter(item => !item.trashed).find(item => item.id === current)?.name || ''}` : 'C:\\IDK';
      const run = async command => {
        const value = command.trim();
        if (!value) return;
@@ -993,21 +1126,21 @@ window.SYSTEM_APPS = (() => {
        const arg = rest.join(' ');
        if (cmd === 'help' || cmd === '?') print('HELP  DIR  CD <folder>  CAT <file>  OPEN <name>  START <name>  COLOR <name>  NOTES  FILES  CALC  CALENDAR  TODO  IMAGES  TIMER  WEATHER  AI  PAINT  SPEAKER  SEARCH  CLS  VER  DATE  TIME  ECHO <text>');
        else if (cmd === 'dir' || cmd === 'ls' || cmd === 'apps') {
-         const items = getFiles().filter(item => item.parent === current).map(item => item.type === 'folder' ? `<DIR> ${item.name}` : item.name);
+         const items = getFiles().filter(item => !item.trashed && item.parent === current).map(item => item.type === 'folder' ? `<DIR> ${item.name}` : item.name);
          print(cmd === 'apps' ? 'Apps  Search  Files  Notes  Calculator  Calendar  To-do  Images  Stopwatch  Speaker  Paint  Weather  AI  Terminal  Games  Movies  Music  Soundboard  Browser  Settings' : (items.join('\\n') || 'Directory is empty.'));
        }
        else if (cmd === 'cd') {
          if (!arg || arg === '.') return;
-         if (arg === '..') current = getFiles().find(item => item.id === current)?.parent || '';
+         if (arg === '..') current = getFiles().filter(item => !item.trashed).find(item => item.id === current)?.parent || '';
          else {
-           const folder = getFiles().find(item => item.type === 'folder' && item.parent === current && item.name.toLowerCase() === arg.toLowerCase());
+           const folder = getFiles().filter(item => !item.trashed).find(item => item.type === 'folder' && item.parent === current && item.name.toLowerCase() === arg.toLowerCase());
            if (!folder) return print(`The system cannot find the path specified: ${arg}`);
            current = folder.id;
          }
          prompt.textContent = `${path()}>`;
        }
        else if (cmd === 'cat' || cmd === 'type') {
-         const file = getFiles().find(item => item.type === 'file' && item.parent === current && item.name.toLowerCase() === arg.toLowerCase());
+         const file = getFiles().filter(item => !item.trashed).find(item => item.type === 'file' && item.parent === current && item.name.toLowerCase() === arg.toLowerCase());
          if (!file) print(`File not found: ${arg}`);
          else if (typeof file.content === 'string') print(file.content || '(empty file)');
          else if (file.storage === 'indexeddb') {
@@ -1261,6 +1394,12 @@ window.SYSTEM_APPS = (() => {
     writeTextFile,
     writeBlobFile,
     getFiles,
+    visibleFiles,
+    getTrash,
+    trash: trashEntries,
+    restoreTrash: restoreFromTrash,
+    purgeTrash: purgeFromTrash,
+    emptyTrash,
     removeEntries: removeFileEntries
   };
 
@@ -1355,5 +1494,5 @@ window.SYSTEM_APPS = (() => {
     return root;
   }
 
-  return { files: filesApp, notes: notesApp, calculator: calculatorApp, ai: aiApp, agent: webAgentApp, terminal: terminalApp, paint: paintApp, importFiles: importFileEntries, writeTextFile, writeBlobFile, readBlob: blobFor, getFiles, removeEntries: removeFileEntries, resetFileDB: () => { fileDBPromise?.then(db => db.close()).catch(() => {}); fileDBPromise = null; } };
+  return { files: filesApp, notes: notesApp, calculator: calculatorApp, ai: aiApp, agent: webAgentApp, terminal: terminalApp, paint: paintApp, recycleBin: recycleBinApp, importFiles: importFileEntries, writeTextFile, writeBlobFile, readBlob: blobFor, getFiles, visibleFiles, getTrash, trash: trashEntries, restoreTrash: restoreFromTrash, purgeTrash: purgeFromTrash, emptyTrash, removeEntries: removeFileEntries, resetFileDB: () => { fileDBPromise?.then(db => db.close()).catch(() => {}); fileDBPromise = null; } };
 })();

@@ -1796,6 +1796,60 @@ const APPS = {
     render: () => window.SYSTEM_APPS.files()
   },
 
+  recycle: {
+    title: 'Recycle Bin',
+    glyph: '🗑️',
+    desktop: true,
+    width: 720,
+    height: 500,
+    render: () => window.SYSTEM_APPS.recycleBin()
+  },
+
+  run: {
+    title: 'Run',
+    glyph: '»',
+    width: 440,
+    height: 250,
+    render() {
+      const root = el('div', { className: 'app idk-run-app' });
+      const input = el('input', { className: 'field idk-run-input', type: 'text', placeholder: 'Type an app name…', 'aria-label': 'Name of the app to open' });
+      const status = el('p', { className: 'idk-run-status', textContent: 'Type the name of an app and press Enter. Try “notes”, “calculator” or “games”.' });
+      const ok = el('button', { className: 'btn', type: 'button', textContent: 'OK' });
+      const cancel = el('button', { className: 'btn tab', type: 'button', textContent: 'Cancel' });
+      const close = () => root.closest('.window')?.querySelector('.controls .close')?.click();
+      const openMatch = () => {
+        const query = input.value.trim().toLowerCase();
+        if (!query) { status.textContent = 'Type an app name first.'; return; }
+        const entries = Object.entries(APPS).filter(([id]) => !['panic', 'run'].includes(id));
+        const match = entries.find(([id, app]) => id === query || app.title.toLowerCase() === query)
+          || entries.find(([id, app]) => id.startsWith(query) || app.title.toLowerCase().startsWith(query))
+          || entries.find(([id, app]) => app.title.toLowerCase().includes(query) || id.includes(query));
+        if (!match) { status.textContent = `IDK cannot find “${input.value.trim()}”. Check the name and try again.`; return; }
+        status.textContent = `Opening ${match[1].title}…`;
+        window.OS?.open(match[0]);
+      };
+      ok.addEventListener('click', openMatch);
+      cancel.addEventListener('click', close);
+      input.addEventListener('keydown', event => {
+        if (event.key === 'Enter') { event.preventDefault(); openMatch(); }
+        if (event.key === 'Escape') { event.preventDefault(); close(); }
+      });
+      root.append(
+        el('div', { className: 'app-heading' }, [
+          el('div', {}, [
+            el('h2', { textContent: 'Run' }),
+            el('p', { textContent: 'Type the name of an app, and IDK will open it for you.' })
+          ])
+        ]),
+        input,
+        status,
+        el('div', { className: 'idk-run-actions' }, [cancel, ok])
+      );
+      setTimeout(() => input.focus(), 60);
+      return root;
+    }
+  },
+
   notes: {
     title: 'Notes',
     glyph: '🗒️',
