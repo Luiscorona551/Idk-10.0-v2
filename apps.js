@@ -394,9 +394,16 @@ function externalSite(url, label, { embeddable = true } = {}) {
   const bar = el('div', { className: 'toolbar' }, [
     el('span', { className: 'count', textContent: new URL(url).hostname })
   ]);
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) { document.exitFullscreen?.(); return; }
+    const target = root.querySelector('iframe') || root;
+    target.requestFullscreen?.().catch(() => window.OS?.notify('Browser', 'Fullscreen is unavailable in this browser.', 'warning'));
+  };
+  const fullscreenButton = el('button', { className: 'btn tab', type: 'button', textContent: 'Fullscreen' });
+  fullscreenButton.addEventListener('click', toggleFullscreen);
   const popOut = el('button', { className: 'btn tab', type: 'button', textContent: 'Open in new tab' });
   popOut.addEventListener('click', openTab);
-  bar.append(el('span', { style: 'flex:1' }), popOut);
+  bar.append(el('span', { style: 'flex:1' }), fullscreenButton, popOut);
 
   if (embeddable) {
     root.append(bar, el('iframe', { src: url, allow: 'autoplay; fullscreen; clipboard-write' }));

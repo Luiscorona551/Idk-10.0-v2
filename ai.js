@@ -1,13 +1,17 @@
 const DEFAULT_BASE_URL = 'https://api.openai.com/v1';
+const GOOGLE_OPENAI_BASE = 'https://generativelanguage.googleapis.com/v1beta/openai';
+const GOOGLE_NATIVE_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 const MAX_MESSAGES = 24;
 const MAX_TEXT = 12000;
 const REQUEST_TIMEOUT = 45000;
 
 const configuredKey = () => String(process.env.AI_API_KEY || process.env.OPENAI_API_KEY || '').trim();
 const configuredModel = () => String(process.env.AI_MODEL || 'gpt-4o-mini').trim() || 'gpt-4o-mini';
+const isGoogleKey = value => /^(AQ[._A-Za-z0-9-]{6,}|AIza[A-Za-z0-9_-]{20,})/.test(String(value || '').trim());
 
-function baseURL() {
-  const value = String(process.env.AI_BASE_URL || DEFAULT_BASE_URL)
+function baseURL(key = '') {
+  const fallback = isGoogleKey(key || configuredKey()) ? GOOGLE_OPENAI_BASE : DEFAULT_BASE_URL;
+  const value = String(process.env.AI_BASE_URL || fallback)
     .trim()
     .replace(/\/(chat\/completions|images\/generations)\/?$/i, '')
     .replace(/\/+$/, '');
@@ -16,13 +20,16 @@ function baseURL() {
     if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error('Unsupported protocol');
     return parsed.toString().replace(/\/+$/, '');
   } catch {
-    return DEFAULT_BASE_URL;
+    return fallback;
   }
 }
 
 function effectiveModel(value) {
   const model = String(value || '').trim() || 'gpt-4o-mini';
-  if (baseURL().includes('generativelanguage.googleapis.com') && ['gpt-4o-mini', 'gemini-2.5-flash'].includes(model.toLowerCase())) return 'gemini-3.6-flash';
+  const lowered = model.toLowerCase();
+  if (baseURL().includes('generativelanguage.googleapis.com')) {
+    if (['gpt-4o-mini', 'gpt-4o', 'gpt-3.5-turbo', 'gemini-2.5-flash', 'gemini-2.0-flash'].includes(lowered)) return 'gemini-3.6-flash';
+  }
   return model;
 }
 
@@ -55,7 +62,9 @@ export async function aiRequest(req, res) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
   const image = mode === 'image';
-  const url = `${baseURL()}/${image ? 'images/generations' : 'chat/completions'}`;
+  const base = baseURL(key);
+  const googleNative = isGoogleKey(key) && base.includes('generativelanguage.googleapis.com');
+  const url = `${base}/${image ? 'images/generations' : 'chat/completions'}`;
   const prompt = String(body.prompt || '').trim().slice(0, MAX_TEXT);
   const messages = cleanMessages(body.messages);
 
@@ -73,6 +82,23 @@ export async function aiRequest(req, res) {
     : { model, messages, temperature: .7 };
 
   try {
+    if (image && googleNative) {
+      const nativeUrl = `${GOOGLE_NATIVE_BASE}/models/${model}:generateContent`;
+      const nativeResponse = await fetch(nativeUrl, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { responseModalities: ['TEXT', 'IMAGE'] } }),
+        signal: controller.signal
+      });
+      const nativeText = await nativeResponse.text();
+      let nativeData;
+      try { nativeData = nativeText ? JSON.parse(nativeText) : {}; } catch { nativeData = { error: { message: nativeText || 'The AI returned an unreadable response.' } }; }
+      if (!nativeResponse.ok) return res.status(nativeResponse.status).json(nativeData);
+      const parts = nativeData.candidates?.[0]?.content?.parts || [];
+      const imagePart = parts.find(part => part.inlineData?.data);
+      if (!imagePart) return sendError(res, 502, 'The AI returned no image for that description.');
+      return res.json({ data: [{ b64_json: imagePart.inlineData.data }], created: Math.floor(Date.now() / 1000) });
+    }
     const response = await fetch(url, {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
