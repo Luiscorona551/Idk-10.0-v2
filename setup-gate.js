@@ -30,6 +30,8 @@ const PUBLIC = [
   /^\/ugs-icon\.jpeg$/,
   /^\/profile-[0-9]\.jpg$/,
   /^\/official-flag\.jpg$/,
+  /^\/idk-startup-glass-ui\.css$/,
+  /^\/idk-startup-sound\.mp3$/,
   /^\/favicon\.ico$/
 ];
 
