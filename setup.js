@@ -201,8 +201,9 @@ $('timezone-next').addEventListener('click', () => {
   }
   $('help-ui').classList.add('hide');
   show('welcome-screen');
-  $('welcome-audio').play().catch(() => {});
-  setTimeout(() => {
+  const chime = new Audio('idk-startup-sound.mp3');
+  chime.volume = 0.7;
+  chime.play().catch(() => {});  setTimeout(() => {
     enterDesktop();
   }, 4500);
 });

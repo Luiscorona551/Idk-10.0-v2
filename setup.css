@@ -352,3 +352,9 @@ label { cursor: pointer; }
 }
 
 #name-error-text { color: #ffff00; display: none; margin-top: 10px; font-size: 13px; }
+
+/* Win2k-style welcome screen, matching the desktop startup screen */
+#welcome-screen { background: #ffffff; justify-content: center; align-items: center; }
+#welcome-screen p { color: inherit; text-shadow: none; }
+#welcome-screen h2 { text-shadow: none; }
+#welcome-screen p.idk-w2k-kicker, #welcome-screen p.idk-w2k-sub, #welcome-screen p.idk-w2k-status, #welcome-screen p.idk-w2k-credit { color: #8a8f94; }
