@@ -84,7 +84,7 @@
     tabs.forEach(([id, label]) => { const item = button(label, () => render(id), 'idk-settings-nav-item'); item.dataset.tab = id; nav.append(item); }); render(opts.tab || 'overview'); return root;
   }
 
-  function install() { installStyle(); if (typeof APPS !== 'undefined' && APPS.settings) { APPS.settings = { ...APPS.settings, width: 900, height: 650, render: settingsApp }; } applySavedAppearance(); installHandoffEntry(); }
+  function install() { installStyle(); if (typeof APPS !== 'undefined' && APPS.settings) { APPS.settings = { ...APPS.settings, width: 900, height: 650, render: settingsApp }; } applySavedAppearance(); if (typeof installHandoffEntry === 'function') installHandoffEntry(); }
   window.IDKBatchNine = { settings: settingsApp };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install, { once: true }); else install();
 })();
