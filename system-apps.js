@@ -345,6 +345,46 @@ window.SYSTEM_APPS = (() => {
       return false;
     };
 
+    let dragEntries = [];
+
+    const nameForMove = (entry, parent) => {
+      const clash = base => entries.some(item => item.id !== entry.id && item.parent === parent && item.name.toLowerCase() === base.toLowerCase());
+      if (!clash(entry.name)) return entry.name;
+      const dot = entry.name.lastIndexOf('.');
+      const stem = dot > 0 ? entry.name.slice(0, dot) : entry.name;
+      const ext = dot > 0 ? entry.name.slice(dot) : '';
+      let index = 2;
+      while (clash(`${stem} (${index})${ext}`)) index += 1;
+      return `${stem} (${index})${ext}`;
+    };
+
+    const moveWithAnimation = async (targets, destinationId) => {
+      const list = targets.filter(entry => entries.some(item => item.id === entry.id));
+      if (!list.length) return;
+      const destination = destinationId ? entries.find(item => item.id === destinationId) : null;
+      if (destination && list.some(entry => entry.type === 'folder' && isDescendant(destination.id, entry.id))) return window.OS?.notify('Files', 'A folder cannot be moved inside itself.');
+      const fromName = current ? entries.find(item => item.id === current)?.name || 'C:\\IDK' : 'C:\\IDK';
+      const toName = destination?.name || 'C:\\IDK';
+      const transfer = window.IDKTransfer?.begin?.({ count: list.length, name: list.length === 1 ? list[0].name : `${list.length} items`, from: fromName, to: toName });
+      if (transfer) transfer.onCancel = () => { transfer.cancelled = true; };
+      let moved = 0;
+      for (const [index, entry] of list.entries()) {
+        if (transfer?.cancelled) break;
+        transfer?.step?.(index + 1, list.length, entry.name);
+        await new Promise(resolve => setTimeout(resolve, 170));
+        entry.name = nameForMove(entry, destinationId || '');
+        entry.parent = destinationId || '';
+        entry.updated = Date.now();
+        if (selected.has(entry.id)) selected.delete(entry.id);
+        moved += 1;
+      }
+      const cancelled = Boolean(transfer?.cancelled);
+      transfer?.finish?.(cancelled ? 'Cancelled' : undefined);
+      persist();
+      renderFolder();
+      if (list.length) window.OS?.notify('Files', cancelled ? `Moved ${moved} of ${list.length} item${moved === 1 ? '' : 's'} before cancelling.` : `${moved} item${moved === 1 ? '' : 's'} moved to ${toName}.`, 'success');
+    };
+
     const syncSelectionControls = visible => {
       selected.forEach(id => { if (!entries.some(item => item.id === id)) selected.delete(id); });
       const count = selected.size;
@@ -507,6 +547,27 @@ window.SYSTEM_APPS = (() => {
       body.replaceChildren();
       const visible = sortVisible(visibleEntries());
       syncSelectionControls(visible);
+      if (current) {
+        const parentName = entries.find(item => item.id === current)?.name || '';
+        const upRow = ui('div', { className: 'file-entry file-entry-up', role: 'button', tabIndex: 0, textContent: `⬆ Drop here to move items up to C:\\IDK (out of ${parentName})` });
+        upRow.addEventListener('dragover', event => {
+          if (!dragEntries.length) return;
+          event.preventDefault();
+          event.stopPropagation();
+          upRow.classList.add('drop-target');
+        });
+        upRow.addEventListener('dragleave', event => { if (!upRow.contains(event.relatedTarget)) upRow.classList.remove('drop-target'); });
+        upRow.addEventListener('drop', event => {
+          event.preventDefault();
+          event.stopPropagation();
+          upRow.classList.remove('drop-target');
+          if (!dragEntries.length) return;
+          const moving = [...dragEntries];
+          dragEntries = [];
+          moveWithAnimation(moving, '');
+        });
+        body.append(upRow);
+      }
       if (!visible.length) {
         body.append(ui('div', { className: 'empty-state', textContent: 'This folder is empty.' }));
         return;
@@ -520,6 +581,45 @@ window.SYSTEM_APPS = (() => {
           checkbox.addEventListener('click', event => event.stopPropagation());
           checkbox.addEventListener('change', () => { if (checkbox.checked) selected.add(entry.id); else selected.delete(entry.id); row.classList.toggle('selected', checkbox.checked); syncSelectionControls(visible); });
           row.classList.toggle('selected', selected.has(entry.id));
+          row.draggable = true;
+          row.addEventListener('dragstart', event => {
+            const group = selected.has(entry.id) && selected.size > 1 ? entries.filter(item => selected.has(item.id)) : [entry];
+            dragEntries = group;
+            try { event.dataTransfer.effectAllowed = 'copyMove'; } catch {}
+            try { event.dataTransfer.setData('text/plain', group.map(item => item.name).join(', ')); } catch {}
+            row.classList.add('dragging');
+          });
+          row.addEventListener('dragend', () => {
+            row.classList.remove('dragging');
+            dragEntries = [];
+            body.querySelectorAll('.drop-target').forEach(node => node.classList.remove('drop-target'));
+          });
+          if (entry.type === 'folder') {
+            row.addEventListener('dragover', event => {
+              const external = Array.from(event.dataTransfer?.types || []).includes('Files');
+              if (!dragEntries.length && !external) return;
+              event.preventDefault();
+              event.stopPropagation();
+              try { event.dataTransfer.dropEffect = dragEntries.length ? 'move' : 'copy'; } catch {}
+              row.classList.add('drop-target');
+            });
+            row.addEventListener('dragleave', event => { if (!row.contains(event.relatedTarget)) row.classList.remove('drop-target'); });
+            row.addEventListener('drop', event => {
+              event.preventDefault();
+              event.stopPropagation();
+              row.classList.remove('drop-target');
+              const files = Array.from(event.dataTransfer?.files || []);
+              if (files.length) {
+                importFileEntries(files, entry.id, entries).then(() => renderFolder()).catch(error => window.alert(`Import failed: ${error.message}`));
+                return;
+              }
+              if (!dragEntries.length) return;
+              const moving = [...dragEntries];
+              dragEntries = [];
+              moveWithAnimation(moving.filter(item => item.id !== entry.id), entry.id);
+            });
+          }
+
           row.append(
             checkbox,
             ui('span', { className: 'file-entry-icon', textContent: entry.type === 'folder' ? '📁' : '📄' }),
