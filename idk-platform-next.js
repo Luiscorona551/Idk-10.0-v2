@@ -362,24 +362,13 @@
   }
 
   async function openSyncConflicts() {
-    const root = modal('idk-sync-conflicts', 'Sync Conflict Manager', 'Review local and cloud changes before choosing a side');
+    const root = modal('idk-sync-conflicts', 'Sync Conflict Manager', 'Review data saved on this device');
     const body = root.querySelector('.idk-next-body');
-    body.innerHTML = '<p class="idk-platform-status" data-status>Checking account sync…</p><div class="idk-platform-list" data-list></div>';
-    const status = body.querySelector('[data-status]'), list = body.querySelector('[data-list]');
-    if (!window.IDKAccount?.user) { status.textContent = 'Sign in to compare this desktop with cloud data.'; return root; }
-    try {
-      const response = await fetch('/api/account/state', { credentials: 'same-origin', cache: 'no-store' });
-      const data = await response.json();
-      if (!response.ok || !data.ok) throw new Error('Cloud state is unavailable.');
-      const remote = data.state?.desktop?.localStorage || {};
-      const local = {}; for (let index = 0; index < localStorage.length; index += 1) { const key = localStorage.key(index); if (key && key !== 'idkAccountSession') local[key] = localStorage.getItem(key); }
-      const baseline = read(BASELINE_KEY, {});
-      const keys = [...new Set([...Object.keys(local), ...Object.keys(remote), ...Object.keys(baseline)])];
-      const conflicts = keys.filter(key => local[key] !== remote[key] && local[key] !== baseline[key] && remote[key] !== baseline[key]);
-      status.textContent = conflicts.length ? `${conflicts.length} conflict${conflicts.length === 1 ? '' : 's'} need a decision.` : 'No two-sided conflicts found.';
-      if (!conflicts.length) { list.innerHTML = '<p class="idk-next-empty">Local and cloud data are aligned, or only one side has changed.</p>'; return root; }
-      conflicts.forEach(key => { const card = document.createElement('article'); card.className = 'idk-platform-card'; card.innerHTML = `<div><strong>${esc(key)}</strong><small>Local: ${esc(String(local[key] ?? 'missing').slice(0, 100))}</small><small>Cloud: ${esc(String(remote[key] ?? 'missing').slice(0, 100))}</small></div><div class="idk-platform-actions"></div>`; const actions = card.querySelector('.idk-platform-actions'); const keepLocal = document.createElement('button'); keepLocal.type = 'button'; keepLocal.className = 'btn'; keepLocal.textContent = 'Keep local'; keepLocal.onclick = async () => { await window.IDKAccount.sync(); write(BASELINE_KEY, local); card.remove(); notify('Sync', `${key} kept locally.`, 'success'); }; const useCloud = document.createElement('button'); useCloud.type = 'button'; useCloud.className = 'btn tab'; useCloud.textContent = 'Use cloud'; useCloud.onclick = async () => { await window.IDKAccount.restore(); location.reload(); }; actions.append(keepLocal, useCloud); list.append(card); });
-    } catch (error) { status.textContent = error.message; }
+    body.innerHTML = '<p class="idk-platform-status">Your desktop data is saved locally in this browser only.</p><div class="idk-platform-list" data-list></div>';
+    const list = body.querySelector('[data-list]');
+    const local = {}; for (let index = 0; index < localStorage.length; index += 1) { const key = localStorage.key(index); if (key && !key.startsWith('idk')) continue; local[key] = String(localStorage.getItem(key) ?? '').slice(0, 100); }
+    const keys = Object.keys(local);
+    list.innerHTML = keys.length ? keys.slice(0, 40).map(key => `<article class="idk-platform-card"><div><strong>${esc(key)}</strong><small>Local: ${esc(local[key])}</small></div></article>`).join('') : '<p class="idk-next-empty">No local desktop settings recorded yet.</p>';
     return root;
   }
 

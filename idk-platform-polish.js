@@ -64,21 +64,18 @@
   }
 
   function openSecurityCenter() {
-    const root = modal('idk-security-center', 'Security & Privacy', 'Account safety, local data, and privacy controls');
+    const root = modal('idk-security-center', 'Security & Privacy', 'Local data and privacy controls');
     const body = root.querySelector('.idk-next-body');
-    body.innerHTML = '<p class="idk-next-note">IDK keeps account credentials in secure cookies. Desktop settings and recovery snapshots stay in this browser unless you export or sync them.</p><div class="idk-platform-list" data-summary></div><div class="idk-platform-actions"><button class="btn" type="button" data-export>Export account data</button><button class="btn tab" type="button" data-local>Download local data</button><button class="btn tab" type="button" data-permissions>Permissions</button><button class="btn tab" type="button" data-signout>Sign out here</button></div><div class="idk-platform-risk" data-danger><strong>Account removal</strong><p>This permanently deletes your account data, installed cloud programs, and synced files.</p><button class="btn tab" type="button" data-delete>Delete my account</button></div><h3>Privacy audit</h3><div class="idk-platform-list" data-audit></div>';
+    body.innerHTML = '<p class="idk-next-note">IDK uses no accounts or passwords. Desktop settings and recovery snapshots stay in this browser unless you export them.</p><div class="idk-platform-list" data-summary></div><div class="idk-platform-actions"><button class="btn tab" type="button" data-local>Download local data</button><button class="btn tab" type="button" data-permissions>App permissions</button></div><h4>Local settings on this device</h4><div class="idk-platform-list" data-audit></div>';
     const summary = body.querySelector('[data-summary]');
-    const user = window.IDKAccount?.user;
-    summary.innerHTML = `<article class="idk-platform-card"><div><strong>${esc(user?.username || 'Guest desktop')}</strong><small>${user ? 'Signed in with cloud sync enabled' : 'Guest mode · local storage only'}</small></div><span class="idk-platform-badge">${user ? 'Account' : 'Local'}</span></article><article class="idk-platform-card"><div><strong>Current browser session</strong><small>${esc(navigator.userAgent.slice(0, 130))}</small></div><span class="idk-platform-badge">Active</span></article>`;
+    const name = (() => { try { return JSON.parse(localStorage.getItem('idkUserName')) || ''; } catch (e) { return ''; } })();
+    summary.innerHTML = `<article class="idk-platform-card"><div><strong>${esc(name || 'Guest desktop')}</strong><small>Saved on this device · no account</small></div><span class="idk-platform-badge">Local</span></article><article class="idk-platform-card"><div><strong>Current browser session</strong></div></article>`;
     const audit = body.querySelector('[data-audit]');
     const groups = { Appearance: /theme|wallpaper|iconSize|dockPosition|motion/i, Apps: /Program|App|Workspace|Clipboard|Timeline|Automation/i, Files: /File|Dropzone|Notes|Mail/i, Accessibility: /Accessibility|Audio/i, Other: /.*/ };
     const keys = Object.keys(localState());
-    audit.innerHTML = keys.length ? keys.map(key => { const group = Object.entries(groups).find(([, pattern]) => pattern.test(key))?.[0] || 'Other'; return `<article class="idk-platform-card"><div><strong>${esc(key)}</strong><small>${group} · ${String(localStorage.getItem(key) || '').length} characters</small></div></article>`; }).join('') : '<p class="idk-next-empty">No local settings have been saved.</p>';
-    body.querySelector('[data-export]').onclick = async () => { const response = await fetch('/api/account/export', { credentials: 'same-origin' }).catch(() => null); if (!response?.ok) return notify('Security', 'Account export requires a signed-in server account. Use local data export instead.'); const data = await response.json(); download(`idk-account-export-${new Date().toISOString().slice(0, 10)}.json`, data); notify('Security', 'Account export downloaded.', 'success'); };
+    audit.innerHTML = keys.length ? keys.map(key => { const group = Object.entries(groups).find(([, pattern]) => pattern.test(key))?.[0] || 'Other'; return `<article class="idk-platform-card"><div><strong>${esc(key)}</strong><small>${group} · ${String(localStorage.getItem(key) || '').length} characters</small></div></article>`; }).join('') : '<p class="idk-next-empty">No local settings have been recorded yet.</p>';
     body.querySelector('[data-local]').onclick = () => download(`idk-local-data-${new Date().toISOString().slice(0, 10)}.json`, { format: 'idk-local-export', version: 1, exportedAt: new Date().toISOString(), state: localState() });
     body.querySelector('[data-permissions]').onclick = () => { root.remove(); window.IDKPlatformNext?.openSafetyCenter?.(); };
-    body.querySelector('[data-signout]').onclick = async () => { await fetch('/api/account/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {}); localStorage.removeItem('idkAccountSession'); location.reload(); };
-    body.querySelector('[data-delete]').onclick = async () => { if (!confirm('Delete your IDK account and all synced data permanently? Download an export first if you need a copy.')) return; const response = await fetch('/api/account', { method: 'DELETE', credentials: 'same-origin' }).catch(() => null); if (!response?.ok) return notify('Security', 'Account deletion could not be completed.'); localStorage.clear(); location.reload(); };
     return root;
   }
 
@@ -151,7 +148,7 @@
     try {
       const response = await fetch('/api/store/creators/me', { credentials: 'same-origin', cache: 'no-store' });
       const data = await response.json();
-      if (!response.ok || !data.ok) throw new Error(data.error || 'Sign in to manage published apps.');
+      if (!response.ok || !data.ok) throw new Error(data.error || 'The app store is unavailable right now.');
       status.textContent = `${data.programs.length} published app${data.programs.length === 1 ? '' : 's'}.`;
       if (!data.programs.length) { list.innerHTML = '<p class="idk-next-empty">No published apps yet. Use Publish from App Store.</p>'; return root; }
       data.programs.forEach(program => { const card = document.createElement('article'); card.className = 'idk-platform-card'; card.innerHTML = `<div><strong>${esc(program.icon)} ${esc(program.name)}</strong><small>v${esc(program.version)} · ${program.verified ? 'Verified publisher' : 'Publisher review'} · hash ${esc((program.contentHash || '').slice(0, 14))}…</small></div><div class="idk-platform-actions"></div>`; const edit = document.createElement('button'); edit.type = 'button'; edit.className = 'btn'; edit.textContent = 'Publish update'; edit.onclick = () => editPublishedApp(program, root); card.querySelector('.idk-platform-actions').append(edit); list.append(card); });
@@ -213,21 +210,14 @@
     return root;
   }
 
-  function wrapOfflineSync() {
-    const account = window.IDKAccount;
-    if (!account || typeof account.sync !== 'function' || account.sync.__idkPolishWrapped) return;
-    const original = account.sync.bind(account);
-    const wrapped = async (...args) => { if (!navigator.onLine) { const queue = read(QUEUE_KEY, []); queue.push({ at: Date.now(), type: 'account-sync' }); write(QUEUE_KEY, queue.slice(-20)); return false; } const result = await original(...args); if (result) write(QUEUE_KEY, []); return result; };
-    wrapped.__idkPolishWrapped = true;
-    account.sync = wrapped;
-  }
+  function wrapOfflineSync() { /* Cloud account sync was retired; local queueing remains. */ }
 
   function installOfflineState() {
     const badge = document.createElement('button');
     badge.id = 'idk-offline-badge'; badge.type = 'button'; badge.title = 'Offline status';
     badge.onclick = () => notify('Offline mode', navigator.onLine ? 'You are online. Local changes sync normally.' : `${read(QUEUE_KEY, []).length} sync item${read(QUEUE_KEY, []).length === 1 ? '' : 's'} queued until connection returns.`);
     document.body.append(badge);
-    const update = () => { badge.textContent = navigator.onLine ? 'Online' : 'Offline'; badge.classList.toggle('offline', !navigator.onLine); document.body.classList.toggle('idk-offline', !navigator.onLine); if (navigator.onLine && read(QUEUE_KEY, []).length) window.IDKAccount?.sync?.(); };
+    const update = () => { badge.textContent = navigator.onLine ? 'Online' : 'Offline'; badge.classList.toggle('offline', !navigator.onLine); document.body.classList.toggle('idk-offline', !navigator.onLine); };
     window.addEventListener('online', update); window.addEventListener('offline', update); update();
   }
 

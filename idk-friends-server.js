@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { accountDbEnabled, accountUserId, getAccountPool } from './idk-account-server.js';
+import { accountDbEnabled, accountUserId, getAccountPool } from './idk-identity-server.js';
 
 const cleanUsername = value => String(value ?? '').trim().slice(0, 32);
 const publicUser = row => ({ id: row.id, username: row.username, avatar: row.avatar || 'profile-1.jpg' });
@@ -19,7 +19,7 @@ export async function initFriendsDb() {
 function requireUser(req, res) {
   if (!accountDbEnabled()) { res.status(503).json({ ok:false, error:'Persistent database is not configured.' }); return null; }
   const id = accountUserId(req);
-  if (!id) { res.status(401).json({ ok:false, error:'Sign in to use Friends.' }); return null; }
+  if (!id) { res.status(401).json({ ok:false, error:'Friends is unavailable right now.' }); return null; }
   return id;
 }
 

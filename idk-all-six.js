@@ -83,8 +83,8 @@
     document.body.append(panel);
     panel.querySelector('[data-six-close]').onclick = () => panel.remove();
     panel.onclick = event => { if (event.target === panel) panel.remove(); };
-    panel.querySelector('[data-six-actions="account"]').append(button('Manage account', () => open('settings')), button('Security center', () => window.IDKBatchNineteen?.open?.() || open('recoveryCenter')));
-    panel.querySelector('[data-six-actions="sync"]').append(button('Sync now', async () => { await window.IDKOffline?.flush?.(); await window.IDKAccount?.sync?.(); renderPanel(); notify('Sync', 'Queued changes were retried.', 'success'); }), button('Backup', () => window.IDKBackup?.open?.() || open('recoveryCenter')));
+    panel.querySelector('[data-six-actions="account"]').append(button('Profile', () => open('settings')), button('Security center', () => window.IDKBatchNineteen?.open?.() || open('recoveryCenter')));
+    panel.querySelector('[data-six-actions="sync"]').append(button('Sync now', async () => { await window.IDKOffline?.flush?.();  renderPanel(); notify('Sync', 'Queued changes were retried.', 'success'); }), button('Backup', () => window.IDKBackup?.open?.() || open('recoveryCenter')));
     panel.querySelector('[data-six-actions="calls"]').append(button('Open Calls', () => open('calls')), button('Diagnostics', () => open('callDiagnostics')));
     panel.querySelector('[data-six-actions="desktop"]').append(button('Desktop center', () => open('desktopCenter')), button('Accessibility', () => window.IDKPlatformPolish?.openPreferences?.() || open('settings')));
     panel.querySelector('[data-six-actions="command"]').append(button('Open palette', () => window.IDKCommandPalette?.open?.() || window.IDKUnifiedSearch?.open?.(), 'btn'));

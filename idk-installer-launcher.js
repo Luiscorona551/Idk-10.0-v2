@@ -65,10 +65,6 @@
   }
 
   async function removeProgram(id) {
-    if (window.IDKAccount?.user) {
-      const response = await fetch(`/api/account/programs/${encodeURIComponent(id)}`, { method: 'DELETE', credentials: 'same-origin' });
-      if (!response.ok && response.status !== 404) throw new Error('The program could not be removed from your account.');
-    }
     const db = await openDb();
     try {
       await new Promise((resolve, reject) => {
@@ -84,10 +80,6 @@
 
   async function repairProgram(program) {
     let blob = await loadProgramFile(program.id);
-    if (!blob && window.IDKAccount?.user) {
-      const response = await fetch(`/api/account/programs/${encodeURIComponent(program.id)}/content`, { credentials: 'same-origin' });
-      if (response.ok) blob = await response.blob();
-    }
     if (!blob) throw new Error('The saved program file is missing. Reinstall it to repair this app.');
     await saveProgramFile(program.id, blob);
     addShortcut(program);
@@ -106,12 +98,7 @@
 
   async function launchProgram(program) {
     try {
-      let blob = null;
-      if (window.IDKAccount?.user) {
-        const response = await fetch(`/api/account/programs/${encodeURIComponent(program.id)}/content`, { credentials: 'same-origin' });
-        if (response.ok) blob = await response.blob();
-      }
-      if (!blob) blob = await loadProgramFile(program.id);
+      let blob = await loadProgramFile(program.id);
       if (!blob) throw new Error('The saved program file could not be found.');
 
       const url = URL.createObjectURL(blob);
@@ -307,23 +294,6 @@
           const existing = read(KEY, []).filter(item => item.name !== program.name);
           write(KEY, [program, ...existing]);
 
-          if (window.IDKAccount?.user) {
-            const buffer = await selectedFile.arrayBuffer();
-            const bytes = new Uint8Array(buffer);
-            let binary = '';
-            const chunk = 0x8000;
-            for (let i = 0; i < bytes.length; i += chunk) binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
-            const result = await apiRequest('/api/account/programs', {
-              method: 'POST',
-              headers: { 'content-type': 'application/json' },
-              body: JSON.stringify({ ...program, contentBase64: btoa(binary) })
-            });
-            if (result.ok && result.program) {
-              finalProgram = result.program;
-              write(KEY, [finalProgram, ...read(KEY, []).filter(item => item.id !== program.id && item.name !== program.name)]);
-            }
-          }
-
           if ($('#pi-shortcut').checked) addShortcut(finalProgram);
           setStatus(overlay, `${program.name} was installed successfully.`, 'success');
           next.textContent = 'Done';
@@ -369,19 +339,7 @@
     layer.appendChild(button);
   }
 
-  async function syncCloudPrograms() {
-    const result = await apiRequest('/api/account/programs');
-    if (!result.ok || !Array.isArray(result.programs)) return;
-    const merged = new Map();
-    read(KEY, []).forEach(program => { if (program?.id) merged.set(program.id, program); });
-    result.programs.forEach(program => { if (program?.id) merged.set(program.id, { ...merged.get(program.id), ...program }); });
-    const programs = [...merged.values()];
-    write(KEY, programs);
-    const layer = document.getElementById('icons');
-    if (!layer) return;
-    layer.querySelectorAll('[data-installer-program]').forEach(node => node.remove());
-    programs.forEach(addShortcut);
-  }
+  async function syncCloudPrograms() { /* Cloud program sync was part of the account system and is retired. */ }
 
   function init() {
     addInstallerIcon();

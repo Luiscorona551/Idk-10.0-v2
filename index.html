@@ -40,6 +40,14 @@
     </div>
   </div>
 
+  <div id="name-screen" class="screen setup-bg" style="background: #1e005d;">
+    <h1 class="setup-h1">Who is using this computer?</h1>
+    <p class="setup-p">Type the name to use on this desktop.</p>
+    <input type="text" id="name-field" placeholder="Your name" maxlength="24" autocomplete="off" spellcheck="false">
+    <p id="name-error-text">Please enter a name.</p>
+    <button class="win-btn" id="name-next" type="button">Next</button>
+  </div>
+
   <div id="setup3" class="screen setup-bg" style="background: #1e005d;">
     <h1 class="setup-h1">Enter a product key</h1>
     <p class="setup-p">Enter the three-part product key from the owner.</p>
@@ -73,13 +81,6 @@
       </label>
     </div>
     <button class="win-btn" id="timezone-next" type="button">Accept and continue</button>
-  </div>
-
-  <div id="setup4" class="screen setup-bg">
-    <h1 class="setup-h1">Final components</h1>
-    <p class="setup-p">Your time zone is saved. Continue to the remaining components and printer configuration.</p>
-    <p class="setup-p" id="timezone-summary"></p>
-    <button class="win-btn" id="finish-btn" type="button">Continue</button>
   </div>
 
   <div id="region-screen" class="screen setup-bg">

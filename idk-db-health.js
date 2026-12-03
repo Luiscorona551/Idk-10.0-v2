@@ -1,4 +1,4 @@
-import { accountDbEnabled, getAccountPool } from './idk-account-server.js';
+import { accountDbEnabled, getAccountPool } from './idk-identity-server.js';
 
 export async function databaseStatus() {
   if (!accountDbEnabled()) return { configured: false, connected: false, tablesReady: false };

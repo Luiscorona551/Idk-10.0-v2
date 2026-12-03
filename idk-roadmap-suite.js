@@ -33,7 +33,7 @@
     const card = cards.find(value => value[0] === id);
     if (!card) return pane(root, 'all');
     const item = section(card[2], card[3]);
-    if (id === 'account') { const grid = document.createElement('div'); grid.className = 'idk-roadmap-stats'; grid.append(stat('Account API', 'Ready'), stat('Passkey browser API', window.PublicKeyCredential ? 'Available' : 'Unavailable'), stat('Recovery', 'Protected')); item.append(grid, button('Accounts and devices', () => open('accounts')), button('Security Center', () => window.IDKBatchNineteen?.open?.())); }
+    if (id === 'account') { const grid = document.createElement('div'); grid.className = 'idk-roadmap-stats'; grid.append(stat('Identity', 'Local only'), stat('Sign-in', 'Removed'), stat('Vault', 'Local')); item.append(grid, button('Profile', () => open('settings'))); }
     else if (id === 'social') item.append(button('Friends', () => window.IdkFriends?.open?.() || open('contacts')), button('Messenger', () => window.IdkMessenger?.open?.() || open('chat')), button('Calls', () => window.IdkCalls?.open?.() || open('calls')), button('Call diagnostics', () => open('callDiagnostics')));
     else if (id === 'planner') item.append(button('Open Planner', () => open('planner')), button('Open Today', () => open('today')), button('Open Calendar', () => open('calendar')));
     else if (id === 'files') item.append(button('Open Files', () => open('files')), button('Open Vault', () => open('vault')), button('Backup and Recovery', () => open('recoveryCenter')), button('Security Center', () => window.IDKBatchNineteen?.open?.()));
