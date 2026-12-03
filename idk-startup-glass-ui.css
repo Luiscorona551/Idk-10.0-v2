@@ -16,7 +16,7 @@
 .idk-w2k-head { position: relative; z-index: 2; display: flex; align-items: center; gap: 18px; }
 .idk-w2k-title { margin: 0; font-size: clamp(34px, 6vw, 52px); line-height: 1; font-weight: 800; color: #000; letter-spacing: -.5px; }
 .idk-w2k-thin { font-weight: 300; }
-.idk-w2k-flag { width: clamp(44px, 7vw, 64px); height: auto; flex: 0 0 auto; }
+.idk-w2k-flag { width: clamp(48px, 8vw, 72px); height: clamp(48px, 8vw, 72px); object-fit: cover; border-radius: 8px; flex: 0 0 auto; }
 .idk-w2k-sub { margin: 6px 0 0; color: #8a8f94; font-size: 15px; }
 .idk-w2k-collage { position: absolute; right: -30px; top: -36px; width: 380px; max-width: 46vw; aspect-ratio: 380 / 250; z-index: 1; pointer-events: none; }
 .idk-w2k-sq { position: absolute; display: block; border-radius: 4px; opacity: .55; }
@@ -118,3 +118,5 @@
   50% { transform: translateX(180%); }
   100% { transform: translateX(330%); }
 }
+
+.idk-w2k-credit { position: absolute; left: 20px; bottom: 16px; margin: 0; color: #8a8f94; font-size: 12px; font-family: "Segoe UI", Tahoma, Verdana, sans-serif; }
