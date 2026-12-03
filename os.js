@@ -666,7 +666,7 @@ const OS = (() => {
 
   function syncDesktopFiles() {
     if (!window.IDKFiles?.getFiles) return [];
-    const files = window.IDKFiles.getFiles().filter(item => item && item.type === 'file');
+    const files = window.IDKFiles.getFiles().filter(item => item && item.type === 'file' && !item.trashed);
     const existing = new Map(desktopFiles().map(icon => [icon.dataset.fileId, icon]));
     files.forEach(file => {
       let icon = existing.get(file.id);
@@ -858,6 +858,10 @@ const OS = (() => {
       if ((event.ctrlKey || event.metaKey) && event.altKey && event.code === 'KeyR') {
         event.preventDefault();
         restoreWorkspace();
+      }
+      if ((event.ctrlKey || event.metaKey) && event.altKey && event.code === 'Space') {
+        event.preventDefault();
+        launch('run');
       }
     });
     render();
