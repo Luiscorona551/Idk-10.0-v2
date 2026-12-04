@@ -272,6 +272,8 @@ async function gamePlayerApp(options = {}) {
   toolbar.append(status, reload, fullscreen, help);
   root.append(toolbar, helpText, frame);
   const source = options.src || (options.gameName ? gameHTMLURL(options.gameName) : '');
+  let objectURL = '';
+  const release = () => { if (objectURL) { URL.revokeObjectURL(objectURL); objectURL = ''; } };
   const load = async () => {
     status.textContent = 'Loading game…';
     if (!source) {
@@ -280,14 +282,24 @@ async function gamePlayerApp(options = {}) {
       window.dispatchEvent(new CustomEvent('idk-game-availability', { detail: { name: options.gameName, ok: false, message: status.textContent } }));
       return;
     }
-    frame.src = source;
+    try {
+      const res = await fetch(source, { cache: 'no-store' });
+      if (!res.ok) throw new Error(`Failed to load the game (${res.status})`);
+      const html = await res.text();
+      release();
+      objectURL = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+      frame.src = objectURL;
+    } catch (error) {
+      release();
+      frame.src = source;
+    }
     window.dispatchEvent(new CustomEvent('idk-game-availability', { detail: { name: options.gameName, ok: true } }));
   };
   reload.onclick = load;
   fullscreen.onclick = () => frame.requestFullscreen?.().catch(() => { status.textContent = 'Fullscreen is unavailable in this browser.'; });
   help.onclick = () => { helpText.hidden = !helpText.hidden; };
   await load();
-  root.cleanup = () => { frame.src = 'about:blank'; };
+  root.cleanup = () => { release(); frame.src = 'about:blank'; };
   return root;
 }
 

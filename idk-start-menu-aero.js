@@ -52,6 +52,7 @@
 .idk-w7-power-menu{position:absolute;right:14px;bottom:64px;min-width:130px;border-radius:8px;border:1px solid rgba(150,196,255,.6);background:rgba(16,32,66,.96);box-shadow:0 14px 40px rgba(2,8,24,.55);padding:4px;display:flex;flex-direction:column;gap:2px;z-index:5}
 .idk-w7-power-menu button{border:0;border-radius:5px;padding:8px 10px;background:transparent;color:#fff;font:inherit;font-size:12.5px;text-align:left;cursor:pointer}
 .idk-w7-power-menu button:hover{background:rgba(120,180,255,.28)}
+#start-menu.idk-w7[hidden]{display:none!important}
 #start-menu.idk-w7{position:absolute}
 @media (max-width:640px){#start-menu.idk-w7{flex-direction:column}#start-menu.idk-w7 .idk-w7-right{flex-direction:row;align-items:center}}
 `;
