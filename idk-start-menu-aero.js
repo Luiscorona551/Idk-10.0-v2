@@ -4,7 +4,7 @@
 
   const CSS = `
 #start-toggle{width:46px;height:46px;padding:0;border:0;border-radius:50%;background:radial-gradient(circle at 50% 118%,#1b3f7e 0 42%,#0d2350 62%,#0a1b3e 100%);box-shadow:0 0 0 2px rgba(255,255,255,.28),0 4px 12px rgba(2,8,26,.55),inset 0 0 10px rgba(0,10,40,.6);transition:box-shadow .25s ease,transform .15s ease;justify-content:center;overflow:hidden}
-#start-toggle .start-mark,#start-toggle > span:last-child{display:none}
+#start-toggle .start-mark,#start-toggle > span:last-child:not(.idk-orb){display:none}
 #start-toggle .idk-orb{position:relative;display:grid;place-items:center;width:100%;height:100%;border-radius:50%;overflow:hidden}
 #start-toggle .idk-orb img{width:32px;height:32px;border-radius:8px;padding:3px;box-sizing:border-box;background:linear-gradient(180deg,#ffffff,#dfe9f5);box-shadow:0 0 0 2px rgba(255,255,255,.7),0 1px 3px rgba(2,8,26,.55),0 0 12px rgba(64,214,255,.4);position:relative;z-index:2}
 #start-toggle .idk-orb::before{content:"";position:absolute;left:-10%;right:-10%;bottom:-30%;height:85%;border-radius:50%;background:radial-gradient(ellipse at 50% 100%,rgba(64,238,255,.95),rgba(38,170,255,.45) 55%,transparent 75%);opacity:0;transform:translateY(14px);transition:opacity .3s ease,transform .3s ease}
