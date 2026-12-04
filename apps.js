@@ -3036,12 +3036,7 @@ const APPS = {
         root.cleanup = () => { media.pause(); URL.revokeObjectURL(opts.src); };
         return root;
       }
-      const frame = el('iframe', {
-        src: opts.src,
-        allow: 'autoplay; fullscreen; gamepad; clipboard-write',
-        allowFullscreen: true
-      });
-      return frame;
+      return gamePlayerApp(opts);
     }
   }
 };
