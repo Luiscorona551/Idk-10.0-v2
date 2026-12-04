@@ -6,10 +6,13 @@
 #start-toggle{width:46px;height:46px;padding:0;border:0;border-radius:50%;background:radial-gradient(circle at 50% 118%,#1b3f7e 0 42%,#0d2350 62%,#0a1b3e 100%);box-shadow:0 0 0 2px rgba(255,255,255,.28),0 4px 12px rgba(2,8,26,.55),inset 0 0 10px rgba(0,10,40,.6);transition:box-shadow .25s ease,transform .15s ease;justify-content:center;overflow:hidden}
 #start-toggle .start-mark,#start-toggle > span:last-child{display:none}
 #start-toggle .idk-orb{position:relative;display:grid;place-items:center;width:100%;height:100%;border-radius:50%;overflow:hidden}
-#start-toggle .idk-orb img{width:26px;height:26px;border-radius:6px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5));position:relative;z-index:2}
+#start-toggle .idk-orb img{width:32px;height:32px;border-radius:8px;padding:3px;box-sizing:border-box;background:linear-gradient(180deg,#ffffff,#dfe9f5);box-shadow:0 0 0 2px rgba(255,255,255,.7),0 1px 3px rgba(2,8,26,.55),0 0 12px rgba(64,214,255,.4);position:relative;z-index:2}
 #start-toggle .idk-orb::before{content:"";position:absolute;left:-10%;right:-10%;bottom:-30%;height:85%;border-radius:50%;background:radial-gradient(ellipse at 50% 100%,rgba(64,238,255,.95),rgba(38,170,255,.45) 55%,transparent 75%);opacity:0;transform:translateY(14px);transition:opacity .3s ease,transform .3s ease}
 #start-toggle .idk-orb::after{content:"";position:absolute;left:8%;right:8%;top:4%;height:44%;border-radius:50% 50% 42% 42%;background:linear-gradient(180deg,rgba(255,255,255,.5),rgba(255,255,255,.04));opacity:.55;transition:opacity .3s ease}
 #start-toggle:hover,#start-toggle[aria-expanded="true"]{transform:translateY(-2px);background:radial-gradient(circle at 50% 118%,#1b3f7e 0 42%,#0d2350 62%,#0a1b3e 100%);box-shadow:0 0 0 2px rgba(255,255,255,.35),0 0 18px 4px rgba(64,214,255,.55),0 6px 16px rgba(2,8,26,.6),inset 0 0 10px rgba(0,10,40,.5)}
+@keyframes idk-orb-glow{0%,100%{box-shadow:0 0 0 2px rgba(255,255,255,.35),0 0 16px 4px rgba(64,214,255,.5),0 6px 16px rgba(2,8,26,.6),inset 0 0 10px rgba(0,10,40,.5)}50%{box-shadow:0 0 0 2px rgba(255,255,255,.5),0 0 26px 9px rgba(64,214,255,.85),0 6px 16px rgba(2,8,26,.6),inset 0 0 12px rgba(0,10,40,.4)}}
+#start-toggle:hover,#start-toggle[aria-expanded="true"]{animation:idk-orb-glow 1.8s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){#start-toggle:hover,#start-toggle[aria-expanded="true"]{animation:none}}
 #start-toggle:hover .idk-orb::before,#start-toggle[aria-expanded="true"] .idk-orb::before{opacity:1;transform:translateY(0)}
 #start-toggle:hover .idk-orb::after{opacity:.95}
 #start-menu.idk-w7{right:16px;bottom:70px;display:flex;width:min(560px,calc(100% - 32px));max-height:min(620px,74vh);padding:0;overflow:hidden;border-radius:10px 10px 4px 4px;border:1px solid rgba(150,196,255,.6);background:linear-gradient(160deg,rgba(34,64,120,.9),rgba(12,28,62,.93));box-shadow:0 0 0 1px rgba(255,255,255,.32) inset,0 24px 64px rgba(2,8,24,.6);backdrop-filter:blur(16px) saturate(1.2)}
