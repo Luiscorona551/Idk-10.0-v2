@@ -204,9 +204,18 @@ $('timezone-next').addEventListener('click', () => {
   try { installMusic.pause(); installMusic.currentTime = 0; } catch (e) {}
   const chime = new Audio('idk-startup-sound.mp3');
   chime.volume = 0.7;
-  chime.play().catch(() => {});  setTimeout(() => {
-    enterDesktop();
-  }, 4500);
+  let entered = false;
+  const enterOnce = () => {
+    if (!entered) {
+      entered = true;
+      enterDesktop();
+    }
+  };
+  // Let the chime play all the way through, then move on.
+  chime.addEventListener('ended', enterOnce);
+  chime.play().catch(() => {});
+  // Fallback in case autoplay is blocked or the ended event never fires.
+  setTimeout(enterOnce, 8500);
 });
 
 // Register the chosen name with the server so Messenger, Calls, and Friends
