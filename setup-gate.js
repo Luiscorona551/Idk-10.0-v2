@@ -32,6 +32,7 @@ const PUBLIC = [
   /^\/official-flag\.jpg$/,
   /^\/idk-startup-glass-ui\.css$/,
   /^\/idk-startup-sound\.mp3$/,
+  /^\/idk-install-music\.mp3$/,
   /^\/favicon\.ico$/
 ];
 
