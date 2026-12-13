@@ -57,7 +57,6 @@
   function install(){
     if(typeof APPS==='undefined') return;
     APPS.ai={...(APPS.ai||{}),title:'AI Workspace',render:()=>{const r=document.createElement('div');r.className='app';aiPanel(r);return r;}};
-    APPS.games={...(APPS.games||{}),title:'Game Center',render:()=>{const r=document.createElement('div');r.className='app';gamesPanel(r);return r;}};
     APPS.security={title:'Security Center',glyph:'🔐',desktop:false,dock:false,width:850,height:650,render:()=>{const r=document.createElement('div');r.className='app';securityPanel(r);return r;}};
     APPS.browser={...(APPS.browser||{}),title:'Browser 2.0',glyph:'🌐',render:options=>{const r=document.createElement('div');r.className='app';browserBar(r);return r;}};
   }
