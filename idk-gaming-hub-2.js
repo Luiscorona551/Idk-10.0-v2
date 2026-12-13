@@ -288,8 +288,6 @@
 
   function install() {
     if (typeof APPS === 'undefined' || !APPS.games) return false;
-    APPS.games.render = renderGamingHub;
-    if (window.IDKGamesUI) window.IDKGamesUI.render = renderGamingHub;
     window.IDKGamingHub = { render: renderGamingHub, version: '2.0.0' };
     return true;
   }

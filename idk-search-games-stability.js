@@ -60,6 +60,6 @@ async function gamesApp(){
   render();
   return root;
 }
-function install(){if(!window.APPS)return false;window.APPS.search=window.APPS.search||{};window.APPS.games=window.APPS.games||{};window.APPS.search.render=searchApp;window.APPS.games.render=gamesApp;return true}
+function install(){if(!window.APPS)return false;window.APPS.search=window.APPS.search||{};window.APPS.search.render=searchApp;return true}
 if(!install()){let n=0,t=setInterval(()=>{if(install()||++n>100)clearInterval(t)},50)}
 })();

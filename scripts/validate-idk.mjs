@@ -31,7 +31,7 @@ const apps = readFileSync(join(root, 'apps.js'), 'utf8');
 if (!apps.includes('https://open.spotify.com/')) { console.error('Official Spotify entry is missing.'); process.exitCode = 1; }
 if (/7reels\.cc/i.test(apps)) { console.error('Unapproved movie source found.'); process.exitCode = 1; }
 if (!apps.includes('GAME_FAVORITES_KEY') || !apps.includes('game-player-toolbar')) { console.error('Game quality controls are missing.'); process.exitCode = 1; }
-if (!apps.includes("names = await loadJSON('games.json')") || !apps.includes('function gameHTMLURL(name)') || !apps.includes('return GAME_CDN + encodeURIComponent(file);') || !apps.includes("const src = gameHTMLURL(name);")) { console.error('Games app must load games.json and open each game through its matching HTML URL.'); process.exitCode = 1; }
+if (!apps.includes("src: '/gn-games/index.html'")) { console.error('Games app must load the self-hosted GN-GAMES portal.'); process.exitCode = 1; }
 if (apps.includes('gameBlobURL(') || apps.includes('URL.createObjectURL(new Blob([await res.text()]')) { console.error('Games must open the original HTML URL directly, not a generated blob URL.'); process.exitCode = 1; }
 if (!apps.includes("https://www.blooket.com/")) { console.error('Official Blooket entry is missing.'); process.exitCode = 1; }
 if (!apps.includes('soundboard:') || !apps.includes('render: () => externalSite(site.url, site.title, { embeddable: false })')) { console.error('Soundboard sources must use the safe external launch flow.'); process.exitCode = 1; }
@@ -39,6 +39,11 @@ const server = readFileSync(join(root, 'server.js'), 'utf8');
 if (!server.includes('IDK_ICE_SERVERS') || !server.includes('hasTurn')) { console.error('TURN-ready call configuration is missing.'); process.exitCode = 1; }
 
 const gamesHub = readFileSync(join(root, 'idk-gaming-hub-2.js'), 'utf8');
+const gamesPortal = readFileSync(join(root, 'gn-games', 'index.html'), 'utf8');
+if (!gamesPortal.includes('zonesURL') || gamesPortal.includes('js.rev.iq')) {
+  console.error('GN-GAMES portal file is missing or still carries the ad script.');
+  process.exitCode = 1;
+}
 const gamesCatalog = JSON.parse(readFileSync(join(root, 'games.json'), 'utf8'));
 const gameIcons = JSON.parse(readFileSync(join(root, 'game-icons.json'), 'utf8'));
 if (!Array.isArray(gamesCatalog) || !gamesCatalog.length || gamesCatalog.some(id => typeof id !== 'string' || !id || /[\\/\u0000-\u001f]/.test(id) || id.includes('..'))) {
@@ -49,8 +54,8 @@ if (new Set(gamesCatalog.map(id => id.toLowerCase())).size !== gamesCatalog.leng
   console.error('Gaming Hub catalog contains duplicate game IDs.');
   process.exitCode = 1;
 }
-if (!gamesHub.includes("APPS.games.render = renderGamingHub") || !gamesHub.includes("window.OS.open('player'") || !gamesHub.includes("idkGameFavorites") || !gamesHub.includes("idkGameRecents") || !gamesHub.includes('PAGE_SIZE = 60')) {
-  console.error('Gaming Hub 2.0 integration, player launch, saved data, or pagination is missing.');
+if (gamesHub.includes('APPS.games.render')) {
+  console.error('Gaming Hub 2.0 must not override the Games app.');
   process.exitCode = 1;
 }
 if (!gameIcons || typeof gameIcons !== 'object' || !desktop.includes('idk-gaming-hub-2.css') || !desktop.includes('idk-gaming-hub-2.js')) {
