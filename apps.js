@@ -242,7 +242,12 @@ function gamingCloudApp() {
   return root;
 }
 
+const LOCAL_GAME_HTML = {
+  'minecraft-online': '/games/minecraft-online.html'
+};
 function gameHTMLURL(name) {
+  const local = LOCAL_GAME_HTML[name];
+  if (local) return local;
   const file = gameFileName(name);
   return GAME_CDN + encodeURIComponent(file);
 }
@@ -250,6 +255,86 @@ async function openGame(name, title) {
   const src = gameHTMLURL(name);
   window.OS?.open('player', { title: title || gameTitle(name), src });
   return true;
+}
+
+async function gamesLibraryApp(container) {
+  let names = [];
+  let icons = {};
+  let catalogError = '';
+  try {
+    names = await loadJSON('games.json');
+    icons = await loadJSON('game-icons.json').catch(() => ({}));
+  } catch (error) {
+    catalogError = error?.message || 'The game catalog is unavailable.';
+  }
+  if (!Array.isArray(names)) names = [];
+  if (!icons || typeof icons !== 'object') icons = {};
+  const items = names.map(name => ({
+    id: name,
+    title: gameTitle(name),
+    iconURL: gameIconURL(icons[name]),
+    search: `${name} ${gameTitle(name)}`.toLowerCase()
+  }));
+  const root = container;
+  const search = el('input', { className: 'field', type: 'search', placeholder: 'Search games…', 'aria-label': 'Search games' });
+  const filter = el('select', { className: 'field', 'aria-label': 'Game list filter' }, [
+    el('option', { value: 'all', textContent: 'All games' }),
+    el('option', { value: 'favorites', textContent: 'Favorites' }),
+    el('option', { value: 'recent', textContent: 'Recently played' })
+  ]);
+  const count = el('span', { className: 'count' });
+  const grid = el('div', { className: 'tile-grid' });
+  const toolbar = el('div', { className: 'toolbar' }, [search, filter, count]);
+  const cloud = gamingCloudApp();
+  const cloudToggle = el('button', { className: 'btn tab games-cloud-toggle', type: 'button', textContent: 'Gaming Cloud' });
+  const gamesToggle = el('button', { className: 'btn tab games-library-toggle', type: 'button', textContent: 'Game Library' });
+  const cloudBar = el('div', { className: 'games-mode-bar' }, [gamesToggle, cloudToggle]);
+  cloud.hidden = true;
+  const showGames = () => { grid.hidden = false; toolbar.hidden = false; cloud.hidden = true; gamesToggle.classList.add('active'); cloudToggle.classList.remove('active'); };
+  const showCloud = () => { grid.hidden = true; toolbar.hidden = true; cloud.hidden = false; gamesToggle.classList.remove('active'); cloudToggle.classList.add('active'); };
+  gamesToggle.onclick = showGames; cloudToggle.onclick = showCloud;
+  root.append(cloudBar, toolbar, grid, cloud);
+  gamesToggle.classList.add('active');
+  if (catalogError) {
+    root.append(emptyState(`The Games catalog could not be loaded right now.<br><small>${catalogError}</small><br><button class="btn tab" type="button" data-games-retry>Retry</button>`));
+    root.querySelector('[data-games-retry]')?.addEventListener('click', () => window.OS?.open?.('games'));
+    return;
+  }
+  const favorites = () => new Set(store.get(GAME_FAVORITES_KEY, []));
+  const recents = () => store.get(GAME_RECENTS_KEY, []);
+  const remember = item => { const next = [{ id: item.id, title: item.title, at: Date.now() }, ...recents().filter(entry => entry.id !== item.id)].slice(0, 24); store.set(GAME_RECENTS_KEY, next); window.IDKAccount?.sync?.(); };
+  const render = () => {
+    const query = search.value.trim().toLowerCase();
+    const saved = favorites();
+    let matches = items.filter(item => !query || item.search.includes(query));
+    if (filter.value === 'favorites') matches = matches.filter(item => saved.has(item.id));
+    if (filter.value === 'recent') { const order = new Map(recents().map((entry, index) => [entry.id, index])); matches = matches.filter(item => order.has(item.id)).sort((a, b) => order.get(a.id) - order.get(b.id)); }
+    if (!query && filter.value === 'all') { const order = new Map(recents().map((entry, index) => [entry.id, index])); matches.sort((a, b) => (order.has(a.id) ? order.get(a.id) : 9999) - (order.has(b.id) ? order.get(b.id) : 9999)); }
+    grid.replaceChildren(); count.textContent = `${matches.length} of ${items.length}`;
+    if (!matches.length) { grid.append(emptyState(filter.value === 'favorites' ? 'No favorite games yet.' : filter.value === 'recent' ? 'Games you open will appear here.' : 'No games found.')); return; }
+    matches.slice(0, 80).forEach(item => {
+      const card = el('article', { className: 'game-tile-card' }); card.dataset.gameId = item.id;
+      const tile = el('a', { className: 'tile', href: '#' });
+      tile.addEventListener('click', event => {
+        event.preventDefault();
+        const label = tile.querySelector('.tile-title');
+        const before = label?.textContent || item.title;
+        if (label) label.textContent = 'Loading…';
+        openGame(item.id, item.title)
+          .catch(error => window.OS?.notify?.('Games', error?.message || 'Could not load the game.', 'danger'))
+          .finally(() => { if (label) label.textContent = before; });
+      });
+      const icon = el('span', { className: 'tile-icon' });
+      if (item.iconURL) { const image = el('img', { src: item.iconURL, alt: '', loading: 'lazy', decoding: 'async' }); image.onerror = () => icon.replaceChildren(el('span', { className: 'tile-fallback', textContent: '🎮' })); icon.append(image); } else icon.append(el('span', { className: 'tile-fallback', textContent: '🎮' }));
+      const title = el('span', { className: 'tile-title', textContent: item.title }); tile.append(icon, title);
+      const favorite = el('button', { className: 'game-favorite', type: 'button', textContent: saved.has(item.id) ? '★' : '☆', title: saved.has(item.id) ? 'Remove favorite' : 'Add favorite', 'aria-label': saved.has(item.id) ? `Remove ${item.title} from favorites` : `Add ${item.title} to favorites` });
+      const availability = el('span', { className: 'game-availability', textContent: 'Ready' });
+      favorite.onclick = event => { event.stopPropagation(); const next = favorites(); next.has(item.id) ? next.delete(item.id) : next.add(item.id); store.set(GAME_FAVORITES_KEY, [...next]); window.IDKAccount?.sync?.(); render(); };
+      tile.onclick = () => remember(item);
+      card.append(tile, favorite, availability); grid.append(card);
+    });
+  };
+  search.oninput = render; filter.onchange = render; render();
 }
 
 async function gamePlayerApp(options = {}) {
@@ -2010,21 +2095,34 @@ const APPS = {
     desktop: true,
     width: 900,
     height: 620,
-    render: function gamesPortalRender() {
+    render: function gamesRender() {
       const root = el('div', { className: 'games-app' });
-      const frame = el('iframe', {
-        src: '/gn-games/index.html',
-        title: 'Games',
-        allow: 'autoplay; fullscreen; gamepad; clipboard-read; clipboard-write'
-      });
-      frame.style.width = '100%';
-      frame.style.height = '100%';
-      frame.style.border = '0';
-      frame.style.background = '#101319';
       root.style.display = 'flex';
       root.style.flexDirection = 'column';
       root.style.height = '100%';
-      root.append(frame);
+      const libraryPane = el('div', { className: 'games-app games-library-pane' });
+      const portalPane = el('div', { className: 'games-portal-pane' });
+      const portalFrame = el('iframe', {
+        src: '/gn-games/index.html',
+        title: 'GN-GAMES',
+        allow: 'autoplay; fullscreen; gamepad; clipboard-read; clipboard-write'
+      });
+      portalFrame.style.width = '100%';
+      portalFrame.style.height = '100%';
+      portalFrame.style.border = '0';
+      portalFrame.style.background = '#101319';
+      portalPane.append(portalFrame);
+      portalPane.style.cssText = 'flex:1;min-height:0;display:none;';
+      libraryPane.style.cssText = 'flex:1;min-height:0;overflow:auto;';
+      const libraryToggle = el('button', { className: 'btn tab games-library-toggle', type: 'button', textContent: 'Game Library' });
+      const portalToggle = el('button', { className: 'btn tab games-portal-toggle', type: 'button', textContent: 'GN-GAMES' });
+      const modeBar = el('div', { className: 'games-mode-bar' }, [libraryToggle, portalToggle]);
+      const showLibrary = () => { libraryPane.style.display = 'block'; portalPane.style.display = 'none'; libraryToggle.classList.add('active'); portalToggle.classList.remove('active'); };
+      const showPortal = () => { libraryPane.style.display = 'none'; portalPane.style.display = 'block'; portalToggle.classList.add('active'); libraryToggle.classList.remove('active'); };
+      libraryToggle.onclick = showLibrary; portalToggle.onclick = showPortal;
+      root.append(modeBar, libraryPane, portalPane);
+      showLibrary();
+      gamesLibraryApp(libraryPane);
       return root;
     }
   },

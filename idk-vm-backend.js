@@ -20,6 +20,13 @@ const ENABLE_QEMU = process.env.ENABLE_QEMU !== 'false';
 const running = new Map();
 const vncSockets = new Map();
 const vmVnc = new Map();
+let ACCEL_MODE = null;
+async function detectAccel() {
+  if (ACCEL_MODE) return ACCEL_MODE;
+  try { await fs.access('/dev/kvm'); ACCEL_MODE = 'kvm'; }
+  catch { ACCEL_MODE = 'tcg'; }
+  return ACCEL_MODE;
+}
 const vncWsServer = new WebSocketServer({ noServer: true });
 vncWsServer.on('connection', (ws, socket) => {
   const target = socket.__idkVncTarget;
@@ -81,7 +88,7 @@ function validateVM(input) {
   if(partitionTotal>diskGb)return 'Partition sizes exceed the virtual disk size';
   return null;
 }
-function qemuStatus(){return{enabled:ENABLE_QEMU,binary:QEMU_BINARY,running:[...running.keys()].map(id=>({id,vncPort:vmVnc.get(id)||null}))};}
+function qemuStatus(){return{enabled:ENABLE_QEMU,binary:QEMU_BINARY,acceleration:ACCEL_MODE||'checking',running:[...running.keys()].map(id=>({id,vncPort:vmVnc.get(id)||null}))};}
 function allocateVncPort(id) { if (vmVnc.has(id)) return vmVnc.get(id); const used=new Set(vmVnc.values()); for(let port=5901;port<6000;port++){if(!used.has(port)){vmVnc.set(id,port);return port;}} throw new Error('No VNC ports available'); }
 function diskPath(vm){return path.join(DISK_DIR,vm.id+'.qcow2');}
 function spawnAsync(binary,args) {
@@ -100,8 +107,10 @@ async function startQemu(vm) {
   if(!ENABLE_QEMU){const error=new Error('QEMU execution is disabled. Set ENABLE_QEMU=true on a dedicated VM host.');error.code='QEMU_DISABLED';throw error;}
   if(running.has(vm.id))return running.get(vm.id);
   const disk=await ensureDisk(vm);
-  const cpuModel = vm.cpuModel === 'qemu64' ? 'qemu64' : vm.cpuModel === 'max' ? 'max' : 'max';
-  const args=['-name',vm.name,'-m',String(vm.ramMb),'-smp',String(vm.cpuCores),'-cpu',cpuModel,'-accel','tcg,thread=multi','-nodefaults'];
+  const useKvm=(await detectAccel())==='kvm';
+  const accelArg=useKvm?'kvm':'tcg,thread=multi';
+  const cpuModel = vm.cpuModel === 'qemu64' ? 'qemu64' : useKvm ? 'host' : 'max';
+  const args=['-name',vm.name,'-m',String(vm.ramMb),'-smp',String(vm.cpuCores),'-cpu',cpuModel,'-accel',accelArg,'-nodefaults'];
   if(vm.firmware==='uefi') args.push('-machine','q35');
   const driveBus=vm.diskBus==='nvme'?'none':vm.diskBus;
   if(vm.diskBus==='nvme'){args.push('-drive','file='+disk+',if=none,id=disk0,format=qcow2','-device','nvme,drive=disk0,serial=IDKDISK');}
@@ -121,7 +130,7 @@ export function vmRoutes(router) {
   const setCors=(req,res,next)=>{const origin=req.get('origin');if(origin){res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Vary','Origin');res.setHeader('Access-Control-Allow-Methods','GET,POST,PATCH,DELETE,OPTIONS');res.setHeader('Access-Control-Allow-Headers','Content-Type, X-ISO-Name');res.setHeader('Access-Control-Max-Age','600');}if(req.method==='OPTIONS')return res.sendStatus(204);next();};
   router.use(setCors);
   router.get('/health',(req,res)=>res.json({ok:true,service:'idk-vm-backend',version:'0.3.0',hostedBy:'Idk 10.0 server',time:new Date().toISOString()}));
-  router.get('/host',(req,res)=>res.json({ok:true,virtualization:qemuStatus()}));
+  router.get('/host',async(req,res)=>{await detectAccel();res.json({ok:true,virtualization:qemuStatus()});});
   router.get('/vms',async(req,res)=>res.json({ok:true,vms:await listVMs()}));
   router.put('/isos/:id', async (req,res)=>{ const id=String(req.params.id||'').replace(/[^a-zA-Z0-9_-]/g,''); const name=String(req.get('x-iso-name')||'iso').replace(/[^a-zA-Z0-9._-]/g,'').slice(0,160)||'iso'; if(!id)return res.status(400).json({ok:false,error:'ISO id is required'}); const file=path.join(DISK_DIR,id+'-'+name); try{await fs.mkdir(DISK_DIR,{recursive:true}); const chunks=[]; let bytes=0; req.on('data',chunk=>{bytes+=chunk.length;if(bytes>20*1024*1024*1024) req.destroy(new Error('ISO is too large')); else chunks.push(chunk);}); req.on('end',async()=>{try{await fs.writeFile(file,Buffer.concat(chunks));res.json({ok:true,id,name,bytes,path:file});}catch(error){res.status(500).json({ok:false,error:error.message});}}); req.on('error',error=>res.status(400).json({ok:false,error:error.message}));}catch(error){res.status(500).json({ok:false,error:error.message});} });
   router.post('/vms',async(req,res)=>{const error=validateVM(req.body||{});if(error)return res.status(400).json({ok:false,error});const now=new Date().toISOString();const vm={id:crypto.randomUUID(),name:String(req.body.name).trim(),cpuCores:Number(req.body.cpuCores),ramMb:Number(req.body.ramMb),diskGb:Number(req.body.diskGb),cpuModel:req.body.cpuModel||'host',cpuTopology:req.body.cpuTopology||'simple',diskBus:req.body.diskBus||'sata',network:req.body.network||'nat',networkAdapter:req.body.networkAdapter||'virtio',mac:String(req.body.mac||''),display:req.body.display||'default',videoMemoryMb:Number(req.body.videoMemoryMb)||32,resolution:String(req.body.resolution||'1280x720'),soundDevice:req.body.soundDevice||'hda',accel3d:Boolean(req.body.accel3d),firmware:req.body.firmware||'bios',bootDevice:req.body.bootDevice||'disk',bootOrder:Array.isArray(req.body.bootOrder)?req.body.bootOrder:['disk','iso','network'],iso:String(req.body.iso||'').trim(),isoId:String(req.body.isoId||''),isoName:String(req.body.isoName||req.body.iso||'').trim(),partitions:Array.isArray(req.body.partitions)?req.body.partitions:[],status:'stopped',createdAt:now,updatedAt:now};res.status(201).json({ok:true,vm:await createVM(vm)});});
