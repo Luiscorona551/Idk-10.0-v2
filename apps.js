@@ -269,12 +269,15 @@ async function gamesLibraryApp(container) {
   }
   if (!Array.isArray(names)) names = [];
   if (!icons || typeof icons !== 'object') icons = {};
-  const items = names.map(name => ({
-    id: name,
-    title: gameTitle(name),
-    iconURL: gameIconURL(icons[name]),
-    search: `${name} ${gameTitle(name)}`.toLowerCase()
-  }));
+  const items = [
+    { id: 'minecraft-online', title: 'Minecraft Online', iconURL: '', search: 'minecraft online minecraft 1.8 eaglercraft' },
+    ...names.map(name => ({
+      id: name,
+      title: gameTitle(name),
+      iconURL: gameIconURL(icons[name]),
+      search: `${name} ${gameTitle(name)}`.toLowerCase()
+    }))
+  ];
   const root = container;
   const search = el('input', { className: 'field', type: 'search', placeholder: 'Search games…', 'aria-label': 'Search games' });
   const filter = el('select', { className: 'field', 'aria-label': 'Game list filter' }, [
