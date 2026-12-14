@@ -8,6 +8,8 @@ import { server as wisp } from '@mercuryworkshop/wisp-js/server';
 import { createRequire } from 'node:module';
 import { uvPath } from '@titaniumnetwork-dev/ultraviolet';
 import { baremuxPath } from '@mercuryworkshop/bare-mux/node';
+import { bareModulePath } from '@mercuryworkshop/bare-as-module3';
+import { createBareServer } from '@tomphttp/bare-server-node';
 import { chat } from './chat.js';
 import { aiRequest, aiStatus } from './ai.js';
 import { hasSession, setupRoutes } from './setup-gate.js';
@@ -26,7 +28,13 @@ const root = dirname(fileURLToPath(import.meta.url));
 const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
-const backend = { proxy: Boolean(wisp && typeof wisp.routeRequest === 'function'), chat: Boolean(chat && typeof chat.handleUpgrade === 'function') };
+// Bare transport fallback: hosts whose edges block WebSocket upgrades
+// (SnapDeploy/Back4App free tiers) still serve plain HTTP requests, so the
+// proxy client can fall back from wisp-over-WebSocket to Bare-over-HTTP.
+const bare = createBareServer('/bare/');
+// Route bare traffic before body-parsing middleware (bare POST bodies are binary).
+app.use((req, res, next) => (bare && typeof bare.shouldRoute === 'function' && bare.shouldRoute(req) ? bare.routeRequest(req, res) : next()));
+const backend = { proxy: Boolean(wisp && typeof wisp.routeRequest === 'function'), bareProxy: Boolean(bare && typeof bare.routeRequest === 'function'), chat: Boolean(chat && typeof chat.handleUpgrade === 'function') };
 // Prefer IPv4 for outbound proxy connections on hosts where IPv6 routes can terminate TLS early.
 if (wisp?.options) wisp.options.dns_result_order = 'ipv4first';
 async function backendStatus() { return { ...backend, ai: aiStatus(), database: await databaseStatus(), vm: vmBackendStatus() }; }
@@ -173,6 +181,7 @@ app.get('/uv/uv.sw.js', (req, res) => serviceWorkerResponse(res, uvServiceWorker
 app.use('/uv/', express.static(uvPath));
 app.use('/baremux/', express.static(baremuxPath));
 app.use('/epoxy/', express.static(epoxyPath));
+app.use('/baremod/', express.static(bareModulePath));
 const PRIVATE = /^\/(node_modules|public|package(-lock)?\.json|server\.js|chat\.js|ai\.js|setup-gate\.js|idk-friends-server\.js|idk-db-health\.js|Dockerfile|render\.yaml|\.env)/;
 app.use((req, res, next) => (PRIVATE.test(req.path) ? res.sendStatus(404) : next()));
 app.use(express.static(root, { extensions: ['html'], dotfiles: 'ignore' }));
@@ -192,6 +201,9 @@ server.on('upgrade', (req, socket, head) => {
   }
   else if (/^\/chat(?:\?|$)/.test(u)) chat.handleUpgrade(req, socket, head, ws => chat.emit('connection', ws, req));
   else if (/^\/api\/vm\/vms\/[^/]+\/vnc(?:\?|$)/.test(u)) handleVmUpgrade(req, socket, head);
+  else if (bare && typeof bare.shouldRoute === 'function' && bare.shouldRoute(req)) {
+    try { bare.routeUpgrade(req, socket, head); } catch (error) { console.error('Bare route failed:', error); socket.destroy(); }
+  }
   else socket.destroy();
 });
 const port = Number(process.env.PORT) || 8080, host = process.env.HOST || '0.0.0.0', protocol = httpsKey && httpsCert ? 'https' : 'http';

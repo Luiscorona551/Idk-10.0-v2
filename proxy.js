@@ -50,6 +50,33 @@ const PROXY = (() => {
     }
   }
 
+  // Probe whether this host lets a WebSocket through. Several free container
+  // hosts (SnapDeploy, Back4App free tiers) reject WebSocket upgrades at their
+  // edge, so the proxy falls back to the Bare transport over plain HTTP.
+  function probeWebSocket(url) {
+    return new Promise((resolve) => {
+      let settled = false;
+      let socket = null;
+      const finish = (ok) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        try { if (socket) socket.close(); } catch {}
+        resolve(ok);
+      };
+      const timer = setTimeout(() => finish(false), 5000);
+      try {
+        socket = new WebSocket(url);
+      } catch {
+        clearTimeout(timer);
+        return resolve(false);
+      }
+      socket.onopen = () => finish(true);
+      socket.onerror = () => finish(false);
+      socket.onclose = () => finish(false);
+    });
+  }
+
   async function backendAvailable() {
     return (await status()).proxy === true;
   }
@@ -141,7 +168,14 @@ const PROXY = (() => {
     connection = new BareMux.BareMuxConnection('/baremux/worker.js');
     const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
     const wisp = `${protocol}//${location.host}/wisp/`;
-    await connection.setTransport('/epoxy/index.mjs', [{ wisp }]);
+    if (await probeWebSocket(wisp)) {
+      await connection.setTransport('/epoxy/index.mjs', [{ wisp }]);
+    } else {
+      // WebSocket upgrades are blocked at this host's edge: switch to the Bare
+      // transport, which carries every proxied request as a plain HTTP call.
+      const bareUrl = `${location.protocol}//${location.host}/bare/`;
+      await connection.setTransport('/baremod/index.mjs', [bareUrl]);
+    }
 
     return true;
   }
