@@ -243,7 +243,7 @@ function gamingCloudApp() {
 }
 
 const LOCAL_GAME_HTML = {
-  'minecraft-online': '/games/minecraft-online.html'
+  'minecraft-online': 'games/minecraft-online.html'
 };
 function gameHTMLURL(name) {
   const local = LOCAL_GAME_HTML[name];
