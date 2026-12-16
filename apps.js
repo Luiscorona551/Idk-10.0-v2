@@ -347,18 +347,21 @@ async function gamePlayerApp(options = {}) {
   const reload = el('button', { className: 'btn tab', type: 'button', textContent: 'Reload' });
   const fullscreen = el('button', { className: 'btn tab', type: 'button', textContent: 'Fullscreen' });
   const help = el('button', { className: 'btn tab', type: 'button', textContent: 'Controls help' });
-  const helpText = el('p', { className: 'game-controls-help', textContent: 'Click inside the game to focus it. Use browser fullscreen to expand the player. Press Escape to leave fullscreen.', hidden: true });
+  const helpText = el('p', { className: 'game-controls-help', textContent: 'Click inside the game to focus it. If keys stop responding, click the game once to refocus it. Use browser fullscreen to expand the player. Press Escape to leave fullscreen.', hidden: true });
+  const focusGame = () => { try { frame.contentWindow && frame.contentWindow.focus(); } catch (error) {} };
   const frame = el('iframe', {
     className: 'game-player-frame',
     title: options.title || 'IDK game',
-    allow: 'autoplay; fullscreen; gamepad; clipboard-read; clipboard-write'
+    allow: 'autoplay; fullscreen; gamepad; pointer-lock; clipboard-read; clipboard-write'
   });
   frame.setAttribute('allowfullscreen', '');
   frame.setAttribute('referrerpolicy', 'no-referrer');
-  frame.addEventListener('load', () => { status.textContent = 'Ready'; });
+  frame.addEventListener('load', () => { status.textContent = 'Ready'; focusGame(); });
+  frame.addEventListener('pointerenter', focusGame);
   frame.addEventListener('error', () => { status.textContent = 'Game frame failed to load.'; });
   toolbar.append(status, reload, fullscreen, help);
   root.append(toolbar, helpText, frame);
+  root.addEventListener('pointerdown', (event) => { if (!event.target.closest('button')) focusGame(); });
   const source = options.src || (options.gameName ? gameHTMLURL(options.gameName) : '');
   let objectURL = '';
   const release = () => { if (objectURL) { URL.revokeObjectURL(objectURL); objectURL = ''; } };
