@@ -74,7 +74,7 @@ async function submitKey(key) {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ key: normalizedKey })
     });
-    if (res.status === 404) throw new Error('no backend');
+    if (res.status === 404 || res.status === 405) throw new Error('no backend');
     return res.ok;
   } catch (e) {
     return KEY_HASHES.includes(await sha256(normalizedKey));
